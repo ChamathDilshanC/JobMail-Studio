@@ -63,10 +63,10 @@ export function AppSidebar({
         className="relative z-40 flex h-screen shrink-0 flex-col border-r border-border bg-background"
       >
         <div className="flex h-[64px] items-center border-b border-border px-4">
-          <NextImage src="/logo.png" alt="JobMail" width={32} height={32} className="shrink-0" />
+          <NextImage src="/logo.png" alt="JobMail Studio" width={32} height={32} className="shrink-0" />
           {expanded && (
             <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} className="ml-3 min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">JobMail</p>
+              <p className="truncate text-sm font-semibold text-foreground">JobMail Studio</p>
               <p className="truncate text-[11px] text-muted-foreground">Professional Job Applications</p>
             </motion.div>
           )}
@@ -161,7 +161,7 @@ export function AppSidebar({
 
           {expanded && (
             <div className="mt-3 flex items-center gap-2 border-t border-border px-1 pt-3">
-              <NextImage src="/logosm.png" alt="JobMail" width={24} height={24} />
+              <NextImage src="/logosm.png" alt="JobMail Studio" width={24} height={24} />
               <span className="text-[11px] text-muted-foreground">Chamath Dilshan</span>
             </div>
           )}

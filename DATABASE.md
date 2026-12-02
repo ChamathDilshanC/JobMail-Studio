@@ -52,7 +52,7 @@ Indexes:
 
 ### `devresume_connections`
 
-Stores the one-to-one link between a JobMail user and a DevResume account. Unique sparse indexing prevents one DevResume account or one JobMail account from being linked multiple times.
+Stores the one-to-one link between a JobMail Studio user and a DevResume account. Unique sparse indexing prevents one DevResume account or one JobMail Studio account from being linked multiple times.
 
 ### `cover_letters`
 

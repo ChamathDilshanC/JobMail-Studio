@@ -111,7 +111,7 @@ export function NavFooter({ user, onNavigate, activePage }: NavFooterProps) {
       <div className="flex flex-col items-center justify-center gap-3 p-4 group-data-[collapsible=icon]:hidden">
         <NextImage
           src="/logosm.png"
-          alt="JobMail"
+          alt="JobMail Studio"
           width={100}
           height={100}
           className="opacity-90"

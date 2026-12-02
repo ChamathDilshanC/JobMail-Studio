@@ -2,7 +2,7 @@
 
 ## Our standard
 
-We want JobMail collaboration to be welcoming, respectful, and practical. Participants are expected to:
+We want JobMail Studio collaboration to be welcoming, respectful, and practical. Participants are expected to:
 
 - communicate professionally and assume good intent;
 - focus feedback on the code, documentation, or proposal rather than the person;

@@ -110,7 +110,7 @@ export default function Profile({
       if (!response.ok) throw new Error(data.error || 'Connection failed');
       setDevResumeStatus(true);
       setDevResumeCode('');
-      setConnectionMessage('DevResume is connected to this JobMail account.');
+      setConnectionMessage('DevResume is connected to this JobMail Studio account.');
     } catch (error) {
       setConnectionMessage(error instanceof Error ? error.message : 'Connection failed');
     } finally {
@@ -122,7 +122,7 @@ export default function Profile({
       setConfirmDialog({
         open: true,
         title: 'Disconnect DevResume?',
-        description: 'This removes the link between DevResume and JobMail. Your JobMail resume data will not be deleted.',
+        description: 'This removes the link between DevResume and JobMail Studio. Your JobMail Studio resume data will not be deleted.',
         type: 'warning',
         onConfirm: async () => {
           if (!accessToken) return;
@@ -136,7 +136,7 @@ export default function Profile({
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Disconnect failed');
             setDevResumeStatus(false);
-            setConnectionMessage('DevResume was disconnected from this JobMail account.');
+            setConnectionMessage('DevResume was disconnected from this JobMail Studio account.');
           } catch (error) {
             setConnectionMessage(error instanceof Error ? error.message : 'Disconnect failed');
           } finally {
@@ -522,7 +522,7 @@ export default function Profile({
                         const url = URL.createObjectURL(dataBlob);
                         const link = document.createElement('a');
                         link.href = url;
-                        link.download = `job-email-generator-data-${
+                        link.download = `jobmail-studio-data-${
                           new Date().toISOString().split('T')[0]
                         }.json`;
                         document.body.appendChild(link);

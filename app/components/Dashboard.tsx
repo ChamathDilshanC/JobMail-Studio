@@ -100,7 +100,7 @@ export function Dashboard() {
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight">
-                JobMail
+                JobMail Studio
               </h1>
               <span className="text-sm text-muted-foreground">
                 Professional Job Applications

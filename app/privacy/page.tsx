@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
         {/* Content */}
         <div className="prose prose-gray max-w-none">
           <p className="text-gray-700 mb-8 leading-relaxed">
-            At Job Email Generator, we take your privacy seriously. This Privacy
+            At JobMail Studio, we take your privacy seriously. This Privacy
             Policy explains how we collect, use, disclose, and safeguard your
             information when you use our service. Please read this privacy
             policy carefully. If you do not agree with the terms of this privacy

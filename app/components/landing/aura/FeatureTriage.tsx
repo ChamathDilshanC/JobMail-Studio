@@ -57,7 +57,7 @@ export function FeatureTriage() {
             in a single pass.
           </h2>
           <p className="mt-6 text-white/60 text-base leading-[1.6] max-w-md">
-            JobMail reads every reply, understands intent, and sorts
+            JobMail Studio reads every reply, understands intent, and sorts
             interviews from noise. Focus on the conversations that move your
             career forward — the rest stays organized automatically.
           </p>

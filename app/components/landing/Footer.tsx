@@ -38,13 +38,13 @@ export function Footer() {
             <div className="flex items-center gap-2.5">
               <NextImage
                 src="/logo.png"
-                alt="JobMail"
+                alt="JobMail Studio"
                 width={26}
                 height={26}
                 className="rounded-md"
               />
               <span className="font-heading text-base font-semibold text-white">
-                JobMail
+                JobMail Studio
               </span>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-neutral-500">
@@ -83,7 +83,7 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-neutral-500 sm:flex-row">
-          <p>&copy; {new Date().getFullYear()} JobMail. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} JobMail Studio. All rights reserved.</p>
           <p>
             Built with ❤️ by{' '}
             <a

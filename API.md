@@ -81,4 +81,4 @@ Errors are JSON objects with an `error` string and an HTTP status. Common status
 - Cover-letter text is bounded by the route's maximum text size.
 - CV data is stored separately from the resume profile to avoid loading large base64 blobs with normal profile reads.
 - Tailored DevResume requests are limited, authenticated, tied to the connected account, and returned only after the upstream PDF is validated and capped at 5 MB. The workflow uses a short-lived artifact and never overwrites the canonical resume.
-- The browser calls the external skills service through `lib/skillsApiClient.ts`; JobMail does not expose a local skills route.
+- The browser calls the external skills service through `lib/skillsApiClient.ts`; JobMail Studio does not expose a local skills route.

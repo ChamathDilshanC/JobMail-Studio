@@ -11,7 +11,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <title>JobMail - Professional Job Application Emails</title>
+        <title>JobMail Studio - Professional Job Application Emails</title>
         <meta
           name="description"
           content="Generate professional job application emails with AI-powered assistance. Create personalized, compelling emails for your job applications."

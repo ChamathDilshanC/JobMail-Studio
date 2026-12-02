@@ -6,7 +6,7 @@ const FETCH_TIMEOUT_MS = 8000;
 const MAX_BYTES = 2 * 1024 * 1024; // 2MB
 const MAX_REDIRECTS = 5;
 const USER_AGENT =
-  'Mozilla/5.0 (compatible; JobMailBot/1.0; +https://jobmail.app) AppleWebKit/537.36';
+  'Mozilla/5.0 (compatible; JobMailStudioBot/1.0; +https://jobmail.app) AppleWebKit/537.36';
 
 /**
  * Reject loopback/private/link-local IPs so this route can't be used as an

@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
       {
         headers: {
           Accept: 'application/vnd.github.v3+json',
-          'User-Agent': 'JobMail-App',
+          'User-Agent': 'JobMail-Studio-App',
         },
         next: { revalidate: 300 }, // Cache for 5 mins
       }
