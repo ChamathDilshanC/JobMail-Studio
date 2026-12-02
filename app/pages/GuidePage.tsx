@@ -26,10 +26,10 @@ export default function GuidePage() {
             <BookOpen className="w-3.5 h-3.5" /> Guide & System Architecture
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            JobMail Architecture & Sending Guide
+            JobMail Studio Architecture & Sending Guide
           </h1>
           <p className="text-sm sm:text-base text-blue-100 max-w-2xl leading-relaxed">
-            Understand how JobMail processes candidate profile data, generates tailored ATS-optimized email templates, and dispatches them securely via Gmail OAuth or Outlook SMTP.
+            Understand how JobMail Studio processes candidate profile data, generates tailored ATS-optimized email templates, and dispatches them securely via Gmail OAuth or Outlook SMTP.
           </p>
         </div>
       </div>

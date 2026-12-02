@@ -14,13 +14,13 @@ export function NavHeader({ data }: NavHeaderProps) {
       <div className="flex items-center gap-3 px-2 py-4 group-data-[collapsible=icon]:justify-center">
         <NextImage
           src="/logo.png"
-          alt="JobMail Logo"
+          alt="JobMail Studio Logo"
           width={40}
           height={40}
           className="shrink-0 rounded-lg group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8"
         />
         <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-          <span className="font-semibold text-base">JobMail</span>
+          <span className="font-semibold text-base">JobMail Studio</span>
           <span className="text-xs text-muted-foreground">
             Professional Job Applications
           </span>

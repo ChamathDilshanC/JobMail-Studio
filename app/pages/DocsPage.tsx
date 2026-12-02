@@ -109,10 +109,10 @@ export default function DocsPage() {
             <Sparkles className="w-3.5 h-3.5" /> Overview
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-            JobMail Technical Documentation
+            JobMail Studio Technical Documentation
           </h1>
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-            Welcome to the official developer & user documentation for JobMail — the ultra-modern job application email generator, ATS PDF resume builder, and recruiter outreach platform.
+            Welcome to the official developer & user documentation for JobMail Studio — the ultra-modern job application email generator, ATS PDF resume builder, and recruiter outreach platform.
           </p>
 
           <div className="grid grid-cols-1 gap-x-10 gap-y-5 border-t border-border/60 pt-6 sm:grid-cols-2">

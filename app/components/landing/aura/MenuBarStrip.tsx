@@ -46,7 +46,7 @@ export function MenuBarStrip() {
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1.5">
             <BrandMark className="w-3.5 h-3.5" />
-            <span className="font-bold text-white">JobMail</span>
+            <span className="font-bold text-white">JobMail Studio</span>
           </div>
           {menuItems.map((item, i) => (
             <span

@@ -2,7 +2,7 @@
 
 ## System summary
 
-JobMail is a Next.js 14 App Router application. The browser renders the authenticated app shell and client-side workflows; Next.js route handlers provide persistence and integrations; Vercel hosts the web application; MongoDB-compatible storage holds user data.
+JobMail Studio is a Next.js 14 App Router application. The browser renders the authenticated app shell and client-side workflows; Next.js route handlers provide persistence and integrations; Vercel hosts the web application; MongoDB-compatible storage holds user data.
 
 ```mermaid
 flowchart TB

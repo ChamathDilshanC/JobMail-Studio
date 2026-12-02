@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 const testimonials = [
   {
     quote:
-      'JobMail took my resume and turned it into a dozen emails that actually sound like me. I had three interviews booked in the first week.',
+      'JobMail Studio took my resume and turned it into a dozen emails that actually sound like me. I had three interviews booked in the first week.',
     name: 'Maya Torres',
     role: 'Software Engineer',
     company: 'STRIPE',

@@ -20,7 +20,7 @@ export default function TermsOfService() {
         {/* Content */}
         <div className="prose prose-gray max-w-none">
           <p className="text-gray-700 mb-8 leading-relaxed">
-            Welcome to Job Email Generator. These Terms of Service ("Terms")
+            Welcome to JobMail Studio. These Terms of Service ("Terms")
             govern your use of our website and services. By accessing or using
             our Service, you agree to be bound by these Terms. If you disagree
             with any part of these terms, you may not access the Service.
@@ -31,7 +31,7 @@ export default function TermsOfService() {
               1. Acceptance of Terms
             </h2>
             <p className="text-gray-700 leading-relaxed">
-              By creating an account, accessing, or using Job Email Generator
+              By creating an account, accessing, or using JobMail Studio
               ("the Service"), you acknowledge that you have read, understood,
               and agree to be bound by these Terms of Service and our Privacy
               Policy. If you do not agree to these terms, you must not use the
@@ -46,7 +46,7 @@ export default function TermsOfService() {
               2. Description of Service
             </h2>
             <p className="text-gray-700 leading-relaxed">
-              Job Email Generator is a web application designed to help users
+              JobMail Studio is a web application designed to help users
               create professional, personalized job application emails. The
               Service uses artificial intelligence and natural language
               processing to generate email content based on job descriptions and
@@ -63,7 +63,7 @@ export default function TermsOfService() {
               3. User Accounts and Registration
             </h2>
             <p className="text-gray-700 mb-3 leading-relaxed">
-              To use Job Email Generator, you must create an account by
+              To use JobMail Studio, you must create an account by
               authenticating with Google. When you create an account:
             </p>
             <ul className="list-disc list-inside space-y-2 ml-4 text-gray-700">
@@ -209,7 +209,7 @@ export default function TermsOfService() {
             <p className="text-gray-700 mb-3 leading-relaxed">
               The Service and its original content, features, functionality,
               design, and code (excluding your user-generated content) are and
-              will remain the exclusive property of Job Email Generator and its
+              will remain the exclusive property of JobMail Studio and its
               licensors. The Service is protected by copyright, trademark, and
               other laws of both domestic and foreign jurisdictions.
             </p>
@@ -271,7 +271,7 @@ export default function TermsOfService() {
             </h2>
             <p className="text-gray-700 mb-3 leading-relaxed">
               TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT
-              SHALL JOB EMAIL GENERATOR, ITS DIRECTORS, EMPLOYEES, PARTNERS,
+              SHALL JOBMAIL STUDIO, ITS DIRECTORS, EMPLOYEES, PARTNERS,
               AGENTS, SUPPLIERS, OR AFFILIATES BE LIABLE FOR ANY INDIRECT,
               INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING
               WITHOUT LIMITATION:
@@ -400,7 +400,7 @@ export default function TermsOfService() {
               These Terms of Service, together with our Privacy Policy,
               constitute the entire agreement between you and Job Email
               Generator regarding the use of the Service, superseding any prior
-              agreements between you and Job Email Generator relating to your
+              agreements between you and JobMail Studio relating to your
               use of the Service.
             </p>
           </section>

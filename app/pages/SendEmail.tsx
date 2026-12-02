@@ -1630,7 +1630,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
             Send Application Email
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Fill in the details below and JobMail will generate a
+            Fill in the details below and JobMail Studio will generate a
             personalized email from your resume.
           </p>
         </motion.div>
@@ -2173,7 +2173,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
                   <div className="rounded-lg bg-primary/10 p-2 text-primary"><Sparkles className="h-4 w-4" /></div>
                   <div>
                     <p className="text-sm font-semibold text-foreground">Create a tailored email with AI</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">JobMail will use only facts from the selected resume profile.</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">JobMail Studio will use only facts from the selected resume profile.</p>
                   </div>
                 </div>
                 <div className={`rounded-lg ${jobDescription.trim() ? 'ring-1 ring-emerald-400' : 'ring-1 ring-amber-300'}`}>
@@ -2554,7 +2554,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
                 )}
               </div>
               <p className="mb-3 text-xs text-muted-foreground">
-                Choose your saved JobMail CV or the latest CV from your connected DevResume Google Drive.
+                Choose your saved JobMail Studio CV or the latest CV from your connected DevResume Google Drive.
               </p>
               <Select
                 value={cvSource}
@@ -2573,7 +2573,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="profile">JobMail Resume Profile CV</SelectItem>
+                  <SelectItem value="profile">JobMail Studio Resume Profile CV</SelectItem>
                   <SelectItem value="devresume">DevResume Google Drive CV</SelectItem>
                 </SelectContent>
               </Select>

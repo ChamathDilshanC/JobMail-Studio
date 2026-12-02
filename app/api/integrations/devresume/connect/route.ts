@@ -42,11 +42,11 @@ export async function POST(request: NextRequest) {
     const connections = await collection();
     const existingForDevResume = await connections.findOne({ devresumeAccountId: payload.accountId });
     if (existingForDevResume && existingForDevResume.jobmailUserId !== user.id) {
-      return NextResponse.json({ error: "This DevResume account is already linked to another JobMail account" }, { status: 409 });
+      return NextResponse.json({ error: "This DevResume account is already linked to another JobMail Studio account" }, { status: 409 });
     }
     const existingForJobMail = await connections.findOne({ jobmailUserId: user.id });
     if (existingForJobMail && existingForJobMail.devresumeAccountId !== payload.accountId) {
-      return NextResponse.json({ error: "Your JobMail account is already linked to another DevResume account" }, { status: 409 });
+      return NextResponse.json({ error: "Your JobMail Studio account is already linked to another DevResume account" }, { status: 409 });
     }
     await connections.updateOne(
       { jobmailUserId: user.id },

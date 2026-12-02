@@ -1,6 +1,6 @@
-# Contributing to JobMail
+# Contributing to JobMail Studio
 
-Thank you for helping improve JobMail. Small, focused pull requests are easier to review and deploy safely.
+Thank you for helping improve JobMail Studio. Small, focused pull requests are easier to review and deploy safely.
 
 ## Development flow
 

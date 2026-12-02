@@ -30,7 +30,7 @@ export function Hero({ onGetStarted, isSigningIn }: HeroProps) {
         transition={{ duration: 0.8, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="mt-8 text-white/60 max-w-md text-base leading-[1.5]"
       >
-        JobMail is the premier outreach platform for job seekers in the
+        JobMail Studio is the premier outreach platform for job seekers in the
         current era. It leverages powerful AI to turn your resume into
         polished, personalized application emails — then sends them straight
         from Gmail or Outlook.

@@ -1,4 +1,4 @@
-# JobMail — Professional Job Application Email Generator
+# JobMail Studio — Professional Job Application Email Generator
 
 A modern, feature-rich Next.js application for creating and sending professional job application emails, with server-side Google OAuth (background Gmail sending included), an AI-powered resume builder backed by MongoDB, scheduled sends with open tracking, and seamless Gmail/Outlook sending.
 
@@ -30,7 +30,7 @@ A modern, feature-rich Next.js application for creating and sending professional
 
 ## 🔭 Overview
 
-JobMail lets a job seeker fill in their profile once — either by hand or by uploading an existing resume and letting AI fill it in — then generate and send tailored job-application emails through their own Gmail account, with attachments, in a couple of clicks. Emails can go out immediately or be scheduled for later and still send in the background, even if the browser is closed. Everything runs on a small stack: **Next.js** for the app, **Google OAuth** (server-side auth-code flow) for sign-in, Gmail access, and background sending, **Google Gemini** for AI resume parsing, and **MongoDB** (Azure Cosmos DB for MongoDB) for storage. Current template workflows also support role-targeted skills, per-template customization, reset-to-profile behavior, and a larger before-send preview.
+JobMail Studio lets a job seeker fill in their profile once — either by hand or by uploading an existing resume and letting AI fill it in — then generate and send tailored job-application emails through their own Gmail account, with attachments, in a couple of clicks. Emails can go out immediately or be scheduled for later and still send in the background, even if the browser is closed. Everything runs on a small stack: **Next.js** for the app, **Google OAuth** (server-side auth-code flow) for sign-in, Gmail access, and background sending, **Google Gemini** for AI resume parsing, and **MongoDB** (Azure Cosmos DB for MongoDB) for storage. Current template workflows also support role-targeted skills, per-template customization, reset-to-profile behavior, and a larger before-send preview.
 
 Signed-out visitors land on a marketing landing page; signing in switches to the app shell (sidebar + pages), all rendered client-side at `/`.
 
@@ -66,21 +66,21 @@ Signed-out visitors land on a marketing landing page; signing in switches to the
 
 ## 🔗 DevResume integration
 
-JobMail can connect to DevResume so a user can either attach the latest resume
+JobMail Studio can connect to DevResume so a user can either attach the latest resume
 PDF or generate a one-off, role-targeted CV for the current application. The
 connection is intentionally explicit:
 
 ```mermaid
 sequenceDiagram
     participant D as DevResume
-    participant J as JobMail Profile
-    participant DB as JobMail MongoDB
+    participant J as JobMail Studio Profile
+    participant DB as JobMail Studio MongoDB
     D->>D: Generate short-lived connection code
     D-->>J: User pastes code
     J->>D: Verify code over server-to-server secret
     D-->>J: Return DevResume account id
     J->>DB: Store one-to-one account link
-    J-->>D: Latest resume PDF available to JobMail
+    J-->>D: Latest resume PDF available to JobMail Studio
     J->>D: Start tailored generation (role/company/job context)
     D->>D: Dispatch isolated resume workflow
     D-->>J: Poll progress and return validated PDF artifact
@@ -101,7 +101,7 @@ PDF to that email. It does not overwrite the canonical DevResume resume.
 
 ```mermaid
 quadrantChart
-    title JobMail capability map
+    title JobMail Studio capability map
     x-axis Setup effort --> Automation
     y-axis Manual --> AI assisted
     quadrant-1 High leverage

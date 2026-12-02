@@ -14,13 +14,13 @@ function LoadingScreen() {
       >
         <NextImage
           src="/logo.png"
-          alt="JobMail"
+          alt="JobMail Studio"
           width={44}
           height={44}
           className="rounded-lg"
         />
       </motion.div>
-      <p className="text-sm text-muted-foreground">Loading JobMail…</p>
+      <p className="text-sm text-muted-foreground">Loading JobMail Studio…</p>
     </div>
   );
 }

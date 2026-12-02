@@ -61,7 +61,7 @@ const messages = [
   },
   {
     name: 'Figma',
-    subject: 'Re: Introduction from JobMail',
+    subject: 'Re: Introduction from JobMail Studio',
     preview: "Thanks for the note — let's connect next week.",
     time: 'Mon',
   },
@@ -91,7 +91,7 @@ export function InboxMockup() {
             <span className="w-3 h-3 rounded-full bg-[#febc2e]" />
             <span className="w-3 h-3 rounded-full bg-[#28c840]" />
           </div>
-          <span className="text-xs text-white/50">JobMail — Inbox</span>
+          <span className="text-xs text-white/50">JobMail Studio — Inbox</span>
         </div>
 
         <div className="grid grid-cols-12 h-[520px]">
@@ -224,7 +224,7 @@ export function InboxMockup() {
               <div className="mt-4 liquid-glass rounded-lg p-3">
                 <p className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
                   <Sparkles className="w-3 h-3" style={{ color: '#A4F4FD' }} />
-                  Summary by JobMail AI
+                  Summary by JobMail Studio AI
                 </p>
                 <p className="mt-1.5 text-xs text-white/60 leading-relaxed">
                   Vertex wants to schedule a 30-minute intro call this week.

@@ -21,7 +21,7 @@ export function BrandMark({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <NextImage
       src="/logo.png"
-      alt="JobMail"
+      alt="JobMail Studio"
       width={32}
       height={32}
       className={`${className} rounded-lg object-cover`}

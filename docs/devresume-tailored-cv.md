@@ -6,20 +6,20 @@
 2. Open **Send Email** and provide **Company Name** and **Position**.
 3. Click **Generate DevResume CV** in the CV source panel.
 4. Follow the live progress slider while the isolated resume workflow runs.
-5. JobMail attaches the returned PDF to the current email; the existing send,
+5. JobMail Studio attaches the returned PDF to the current email; the existing send,
    schedule, and history flow remains unchanged.
 
 ## Request lifecycle
 
 ```text
 Browser
-  -> JobMail POST /api/integrations/devresume/generate
+  -> JobMail Studio POST /api/integrations/devresume/generate
   -> DevResume Admin POST /api/integrations/jobmail/resume/generate
   -> resume-core workflow_dispatch
   -> private resume-data copy + temporary role/company overlay
   -> Puppeteer PDF + one-day GitHub Actions artifact
   -> DevResume Admin validates and downloads the PDF
-  -> JobMail polls and returns the PDF to the browser
+  -> JobMail Studio polls and returns the PDF to the browser
   -> Send Email attaches it for this application
 ```
 
@@ -30,7 +30,7 @@ resume.
 
 ## Configuration
 
-- **JobMail:** `DEVRESUME_APP_URL`, `DEVRESUME_RESUME_ENDPOINT`, and
+- **JobMail Studio:** `DEVRESUME_APP_URL`, `DEVRESUME_RESUME_ENDPOINT`, and
   `JOBMAIL_INTEGRATION_SECRET`.
 - **DevResume Admin:** the same `JOBMAIL_INTEGRATION_SECRET` plus a server-only
   `JOBMAIL_GITHUB_TOKEN` with minimum Actions/artifact permissions.
@@ -41,7 +41,7 @@ Never place the shared secret, GitHub token, or private resume data in a
 
 ## Security and limits
 
-- Google bearer authentication is required for JobMail resume/CV/integration
+- Google bearer authentication is required for JobMail Studio resume/CV/integration
   routes, and client-supplied IDs must match the authenticated user.
 - The DevResume link is one-to-one and is checked before every generation.
 - Request IDs are UUIDs; role, company, and job-description inputs are bounded.
