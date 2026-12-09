@@ -2,6 +2,8 @@
 export interface WorkExperience {
   id: string;
   company: string;
+  /** Optional company website, linked from the company name in emails. */
+  companyUrl?: string;
   position: string;
   location: string;
   startDate: string;
@@ -15,6 +17,7 @@ export interface WorkExperience {
 export const createEmptyWorkExperience = (): WorkExperience => ({
   id: '',
   company: '',
+  companyUrl: '',
   position: '',
   location: '',
   startDate: '',

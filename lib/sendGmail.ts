@@ -36,6 +36,10 @@ function htmlToPlainText(html: string): string {
   ).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
 }
 
+/**
+ * Adds default styles to a tag. Defaults go first so any declaration already
+ * on the tag (e.g. a template's `text-decoration:none`) still wins.
+ */
 function addTagStyle(html: string, tag: "p" | "a", style: string): string {
   const pattern = new RegExp(`<${tag}\\b([^>]*)>`, "gi");
   return html.replace(pattern, (match, attributes: string) => {
@@ -45,7 +49,7 @@ function addTagStyle(html: string, tag: "p" | "a", style: string): string {
       const existing = styleMatch[2].trim().replace(/;$/, "");
       return `<${tag}${attributes.replace(
         styleMatch[0],
-        ` style=${quote}${existing}; ${style}${quote}`
+        ` style=${quote}${style}; ${existing}${quote}`
       )}>`;
     }
     return `<${tag} style="${style}"${attributes}>`;

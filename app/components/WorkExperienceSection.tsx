@@ -265,17 +265,31 @@ export default function WorkExperienceSection({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 mb-5">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Location <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              placeholder="e.g., San Francisco, CA"
-              value={formData.location}
-              onChange={e => updateField('location', e.target.value)}
-              className="px-3 py-2.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 transition-all duration-200 focus:outline-none focus:border-[#3b3be3] dark:focus:border-[#818cf8] focus:ring-3 focus:ring-blue-100 dark:focus:ring-blue-500/20"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Location <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="e.g., San Francisco, CA"
+                value={formData.location}
+                onChange={e => updateField('location', e.target.value)}
+                className="px-3 py-2.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 transition-all duration-200 focus:outline-none focus:border-[#3b3be3] dark:focus:border-[#818cf8] focus:ring-3 focus:ring-blue-100 dark:focus:ring-blue-500/20"
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Company Website
+              </label>
+              <input
+                type="url"
+                placeholder="e.g., https://company.com"
+                value={formData.companyUrl || ''}
+                onChange={e => updateField('companyUrl', e.target.value)}
+                className="px-3 py-2.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 transition-all duration-200 focus:outline-none focus:border-[#3b3be3] dark:focus:border-[#818cf8] focus:ring-3 focus:ring-blue-100 dark:focus:ring-blue-500/20"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">

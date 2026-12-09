@@ -3026,6 +3026,7 @@ function generateSoftwareApplicationSupportEngineer(
   const muted = '#6b7280';
   const rule = '#e5e7eb';
   const accent = '#1e3a8a';
+  const headingColor = '#0065F8';
 
   const experiences = workExperiences.slice(0, 3);
   const featuredProjects = projects.filter(p => p.name?.trim()).slice(0, 4);
@@ -3081,8 +3082,8 @@ function generateSoftwareApplicationSupportEngineer(
         .map(exp => {
           const summary = experienceSummary(exp);
           return `${exp.position}, ${exp.company} (${dates(exp)})${
-            summary ? `\n${summary}` : ''
-          }`;
+            exp.companyUrl?.trim() ? `\n${exp.companyUrl.trim()}` : ''
+          }${summary ? `\n${summary}` : ''}`;
         })
         .join('\n\n')}`
     );
@@ -3130,9 +3131,9 @@ ${attachmentNoteText()}`;
   const para = (html: string, extra = '') =>
     `<p style="margin:0 0 14px 0; font-family:${F}; font-size:14px; line-height:1.65; color:${text};${extra}">${html}</p>`;
   const heading = (title: string) =>
-    `<div style="margin:28px 0 12px 0; padding-bottom:6px; border-bottom:1px solid ${rule}; font-family:${F}; font-size:11.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:${accent};">${title}</div>`;
+    `<div style="margin:28px 0 12px 0; padding-bottom:6px; border-bottom:1px solid ${rule}; font-family:${F}; font-size:11.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:${headingColor};">${title}</div>`;
   const iconLink = (href: string, icon: string, label: string) =>
-    `<a href="${esc(href)}" target="_blank" style="font-family:${F}; font-size:13px; font-weight:600; color:${accent}; text-decoration:none;">${emailIcon(icon, 14)}&nbsp;${label}</a>`;
+    `<a href="${esc(href)}" target="_blank" style="font-family:${F}; font-size:13px; font-weight:600; color:${accent}; text-decoration:none; white-space:nowrap;">${emailIcon(icon, 14)}<span style="vertical-align:middle; text-decoration:none; padding-left:5px;">${label}</span></a>`;
   const linkSeparator = `<span style="color:#d1d5db; padding:0 10px;">|</span>`;
   const contactItem = (icon: string, value: string) =>
     `<span style="font-family:${F}; font-size:12.5px; color:${muted}; white-space:nowrap;">${emailIcon(icon, 12)}&nbsp;${esc(value)}</span>`;
@@ -3172,13 +3173,21 @@ ${roleFit
 </table>`
     : '';
 
+  const companyHtml = (exp: (typeof experiences)[number]) => {
+    const url = exp.companyUrl?.trim();
+    if (!url || !/^https?:\/\//i.test(url)) {
+      return `<span style="color:${muted};">${esc(exp.company)}</span>`;
+    }
+    return `<a href="${esc(url)}" target="_blank" style="font-family:${F}; color:${accent}; font-weight:600; text-decoration:none; white-space:nowrap;"><span style="vertical-align:middle; text-decoration:none;">${esc(exp.company)}</span><span style="padding-left:3px;">${emailIcon('arrow-up-right-navy', 13)}</span></a>`;
+  };
+
   const experienceHtml = experiences.length
     ? `${heading('Professional Experience')}
 ${experiences
   .map(exp => {
     const summary = experienceSummary(exp);
     return `<div style="margin:0 0 14px 0; font-family:${F};">
-  <div style="font-size:14px; color:${ink};"><strong>${esc(exp.position)}</strong><span style="color:${muted};">&nbsp;&middot;&nbsp;${esc(exp.company)}</span></div>
+  <div style="font-size:14px; color:${ink};"><strong>${esc(exp.position)}</strong><span style="color:${muted};">&nbsp;&middot;&nbsp;</span>${companyHtml(exp)}</div>
   <div style="font-size:12.5px; color:${muted}; margin-top:1px;">${dates(exp)}</div>
   ${summary ? `<div style="font-size:13.5px; line-height:1.55; color:${text}; margin-top:4px;">${esc(summary)}</div>` : ''}
 </div>`;
