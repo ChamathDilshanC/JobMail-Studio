@@ -21,7 +21,7 @@ import {
   FaMapMarkerAlt,
   FaPhoneAlt,
 } from 'react-icons/fa';
-import { FiExternalLink } from 'react-icons/fi';
+import { FiArrowUpRight, FiExternalLink } from 'react-icons/fi';
 
 const ACCENT = '#3b3be3';
 const DARK = '#0f172a';
@@ -48,6 +48,7 @@ const ICONS = {
   'globe-navy': [FaGlobe, NAVY],
   'linkedin-navy': [FaLinkedinIn, NAVY],
   'external-navy': [FiExternalLink, NAVY],
+  'arrow-up-right-navy': [FiArrowUpRight, NAVY],
 };
 
 // Files are never removed: emails already sent keep loading them.
