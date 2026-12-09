@@ -61,6 +61,14 @@ const ROLE_SKILL_FALLBACKS: Record<string, string[]> = {
     'SQL',
     'Git',
   ],
+  'software / application support engineer': [
+    'C#',
+    '.NET',
+    'SQL',
+    'JavaScript',
+    'Azure',
+    'Troubleshooting',
+  ],
 };
 
 const GENERIC_ROLE_SKILLS: Array<{ keywords: string[]; skills: string[] }> = [
