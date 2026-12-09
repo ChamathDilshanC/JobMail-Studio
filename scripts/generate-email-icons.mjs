@@ -28,6 +28,7 @@ const DARK = '#0f172a';
 const MUTED = '#64748b';
 const WHITE = '#ffffff';
 const GREEN = '#16a34a';
+const NAVY = '#1e3a8a';
 
 // File name -> [icon component, color]
 const ICONS = {
@@ -43,7 +44,13 @@ const ICONS = {
   'envelope-muted': [FaEnvelope, MUTED],
   'phone-muted': [FaPhoneAlt, MUTED],
   'location-muted': [FaMapMarkerAlt, MUTED],
+  'github-navy': [FaGithub, NAVY],
+  'globe-navy': [FaGlobe, NAVY],
+  'linkedin-navy': [FaLinkedinIn, NAVY],
+  'external-navy': [FiExternalLink, NAVY],
 };
+
+// Files are never removed: emails already sent keep loading them.
 
 // Rendered at 3x the 16px display size so icons stay crisp on retina screens.
 const SIZE = 48;
