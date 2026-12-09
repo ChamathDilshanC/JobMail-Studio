@@ -3003,8 +3003,9 @@ const SUPPORT_ROLE_FIT_AREAS: RoleFitArea[] = [
 
 /**
  * Template 33: Software / Application Support Engineer
- * Role-fit checklist mirrored from support-engineer job posts, short work
- * history, up to four featured projects, and icon buttons for portfolio/GitHub.
+ * Restrained, letter-style layout: qualification summary mirrored from
+ * support-engineer job posts, short work history, up to four featured
+ * projects, and a signature with portfolio/GitHub/LinkedIn icon links.
  */
 function generateSoftwareApplicationSupportEngineer(
   resumeData: ResumeData,
@@ -3015,9 +3016,16 @@ function generateSoftwareApplicationSupportEngineer(
   const role = ROLE_TARGETED_ROLES[TemplateType.SOFTWARE_APPLICATION_SUPPORT_ENGINEER]!;
   const { companyName } = jobDetails;
   const targetPosition = jobDetails.position?.trim() || role.roleTitle;
-  const accent = '#3b3be3';
-  const bg = '#eef0ff';
   const fullName = personalInfo.fullName || 'Your Name';
+
+  // One font stack on every element: Gmail drops the web-font import, and a
+  // single system font keeps the letter consistent across clients.
+  const F = "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif";
+  const ink = '#111827';
+  const text = '#374151';
+  const muted = '#6b7280';
+  const rule = '#e5e7eb';
+  const accent = '#1e3a8a';
 
   const experiences = workExperiences.slice(0, 3);
   const featuredProjects = projects.filter(p => p.name?.trim()).slice(0, 4);
@@ -3025,7 +3033,7 @@ function generateSoftwareApplicationSupportEngineer(
   const githubUrl = socialLinks?.github || '';
   const linkedinUrl = socialLinks?.linkedin || '';
 
-  // Evidence for the role-fit checklist comes only from the candidate's profile.
+  // Evidence for the qualification summary comes only from the candidate's profile.
   const haystack = [
     ...skills.selectedSkills,
     ...projects.flatMap(p => [...(p.technologies || []), p.description || '']),
@@ -3048,6 +3056,11 @@ function generateSoftwareApplicationSupportEngineer(
     shortDescription(
       exp.description || (exp.responsibilities || []).filter(Boolean).join(' ')
     );
+  const dates = (exp: (typeof experiences)[number]) =>
+    formatDateRange(exp.startDate, exp.endDate, exp.currentlyWorking);
+
+  const intro = `I am writing to apply for the ${targetPosition} position at ${companyName}. My background is in building and supporting web applications, and I enjoy diagnosing issues across code, databases and hosting environments, communicating clearly with users, and seeing each problem through to resolution.`;
+  const closing = `I would welcome the opportunity to discuss how I can help ${companyName} keep its applications reliable for its clients. Thank you for your time and consideration.`;
 
   // ---------- Plain text ----------
   const contactLine = [personalInfo.email, personalInfo.phone, personalInfo.location]
@@ -3057,36 +3070,34 @@ function generateSoftwareApplicationSupportEngineer(
   const textSections: string[] = [];
   if (roleFit.length) {
     textSections.push(
-      `How my background matches the role:\n${roleFit
-        .map(area => `✓ ${area.title}: ${area.matches.join(', ')}`)
+      `QUALIFICATIONS FOR THE ROLE\n${roleFit
+        .map(area => `- ${area.title}: ${area.matches.join(', ')}`)
         .join('\n')}`
     );
   }
   if (experiences.length) {
     textSections.push(
-      `Work Experience:\n${experiences
+      `PROFESSIONAL EXPERIENCE\n${experiences
         .map(exp => {
           const summary = experienceSummary(exp);
-          return `• ${exp.position} - ${exp.company} (${formatDateRange(
-            exp.startDate,
-            exp.endDate,
-            exp.currentlyWorking
-          )})${summary ? `\n  ${summary}` : ''}`;
+          return `${exp.position}, ${exp.company} (${dates(exp)})${
+            summary ? `\n${summary}` : ''
+          }`;
         })
-        .join('\n')}`
+        .join('\n\n')}`
     );
   }
   if (featuredProjects.length) {
     textSections.push(
-      `Featured Projects:\n${featuredProjects
+      `SELECTED PROJECTS\n${featuredProjects
         .map(p => {
-          const lines = [`• ${p.name}`];
+          const lines = [p.name];
           const summary = shortDescription(p.description || '');
-          if (summary) lines.push(`  ${summary}`);
+          if (summary) lines.push(summary);
           if (p.technologies?.length)
-            lines.push(`  Tech: ${p.technologies.slice(0, 6).join(', ')}`);
-          if (p.githubUrl) lines.push(`  GitHub: ${p.githubUrl}`);
-          if (p.projectUrl) lines.push(`  Live: ${p.projectUrl}`);
+            lines.push(`Technologies: ${p.technologies.slice(0, 6).join(', ')}`);
+          if (p.githubUrl) lines.push(`Source code: ${p.githubUrl}`);
+          if (p.projectUrl) lines.push(`Live demo: ${p.projectUrl}`);
           return lines.join('\n');
         })
         .join('\n\n')}`
@@ -3097,161 +3108,129 @@ function generateSoftwareApplicationSupportEngineer(
     githubUrl && `GitHub: ${githubUrl}`,
     linkedinUrl && `LinkedIn: ${linkedinUrl}`,
   ].filter(Boolean);
-  if (textLinks.length) {
-    textSections.push(`See more of my work:\n${textLinks.join('\n')}`);
-  }
 
   const bodyText = `${fullName}
+${targetPosition}
 ${contactLine}
 
 Dear Hiring Manager,
 
-I am writing to apply for the ${targetPosition} position at ${companyName}. I enjoy keeping applications healthy for the people who rely on them: reproducing issues, tracing them through code, databases and hosting, and communicating clearly until they are resolved.
+${intro}
 
 ${textSections.join('\n\n')}
 
-I would welcome the chance to help ${companyName} keep its applications reliable for its clients, and to discuss how I can contribute to your support team.
-
-Thank you for your time and consideration.
+${closing}
 
 Best regards,
-${fullName}
+${fullName}${textLinks.length ? `\n${textLinks.join('\n')}` : ''}
 ${attachmentNoteText()}`;
 
   // ---------- HTML ----------
   const esc = escapeHtml;
-  const sectionTitle = (icon: string, title: string) =>
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin:26px 0 12px 0;">
-  <tr>
-    <td style="width:22px; vertical-align:middle; padding:0 8px 6px 0; border-bottom:2px solid ${bg};">${emailIcon(icon, 16)}</td>
-    <td style="vertical-align:middle; padding:0 0 6px 0; border-bottom:2px solid ${bg}; font-family:${FONT}; font-size:15px; font-weight:700; color:#0f172a;">${title}</td>
-  </tr>
-</table>`;
-  const smallTag = (text: string) =>
-    `<span style="display:inline-block; padding:2px 8px; margin:2px 4px 2px 0; background-color:${bg}; color:${accent}; border-radius:4px; font-size:11px; font-weight:600; font-family:${FONT};">${esc(text)}</span>`;
-  const contactItem = (icon: string, text: string) =>
-    `<span style="display:inline-block; margin:0 14px 4px 0; font-size:13px; color:#64748b; font-family:${FONT};">${emailIcon(icon, 13)}&nbsp;&nbsp;${esc(text)}</span>`;
-  const linkButton = (href: string, icon: string, label: string, color: string) =>
-    `<a href="${esc(href)}" target="_blank" style="display:inline-block; margin:0 8px 8px 0; padding:9px 16px; background-color:${color}; color:#ffffff; border-radius:8px; font-family:${FONT}; font-size:13px; font-weight:600; text-decoration:none;">${emailIcon(icon, 16)}&nbsp;&nbsp;${label}</a>`;
+  const para = (html: string, extra = '') =>
+    `<p style="margin:0 0 14px 0; font-family:${F}; font-size:14px; line-height:1.65; color:${text};${extra}">${html}</p>`;
+  const heading = (title: string) =>
+    `<div style="margin:28px 0 12px 0; padding-bottom:6px; border-bottom:1px solid ${rule}; font-family:${F}; font-size:11.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:${accent};">${title}</div>`;
+  const iconLink = (href: string, icon: string, label: string) =>
+    `<a href="${esc(href)}" target="_blank" style="font-family:${F}; font-size:13px; font-weight:600; color:${accent}; text-decoration:none;">${emailIcon(icon, 14)}&nbsp;${label}</a>`;
+  const linkSeparator = `<span style="color:#d1d5db; padding:0 10px;">|</span>`;
+  const contactItem = (icon: string, value: string) =>
+    `<span style="font-family:${F}; font-size:12.5px; color:${muted}; white-space:nowrap;">${emailIcon(icon, 12)}&nbsp;${esc(value)}</span>`;
 
   const headerHtml = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
   <tr>
-    <td style="padding-bottom:12px; border-bottom:3px solid ${accent};">
-      <div style="font-size:22px; font-weight:700; color:#111827; font-family:${FONT};">${esc(fullName)}</div>
-      <div style="font-size:13px; font-weight:600; color:${accent}; margin-top:2px; font-family:${FONT};">${esc(targetPosition)}</div>
+    <td style="padding-bottom:14px; border-bottom:2px solid ${accent};">
+      <div style="font-family:${F}; font-size:22px; font-weight:700; letter-spacing:0.2px; color:${ink};">${esc(fullName)}</div>
+      <div style="font-family:${F}; font-size:14px; color:${muted}; margin-top:2px;">${esc(targetPosition)}</div>
       <div style="margin-top:8px;">${[
         personalInfo.email && contactItem('envelope-muted', personalInfo.email),
         personalInfo.phone && contactItem('phone-muted', personalInfo.phone),
         personalInfo.location && contactItem('location-muted', personalInfo.location),
       ]
         .filter(Boolean)
-        .join('')}</div>
+        .join('<span style="padding:0 8px;">&nbsp;</span>')}</div>
     </td>
   </tr>
 </table>
-<div style="height:22px; line-height:22px; font-size:1px;">&nbsp;</div>`;
+<div style="height:24px; line-height:24px; font-size:1px;">&nbsp;</div>`;
 
   const roleFitHtml = roleFit.length
-    ? `${sectionTitle('headset-accent', 'How My Background Matches the Role')}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+    ? `${heading('Qualifications for the Role')}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
 ${roleFit
-  .map((area, index) => {
-    const top = index === 0 ? 14 : 10;
-    const bottom = index === roleFit.length - 1 ? 14 : 0;
-    return `  <tr>
-    <td style="width:22px; vertical-align:top; padding:${top + 1}px 6px ${bottom}px 14px;">${emailIcon('check-green', 16)}</td>
-    <td style="vertical-align:top; padding:${top}px 14px ${bottom}px 4px; font-family:${FONT};">
-      <div style="font-size:13.5px; font-weight:700; color:#0f172a;">${esc(area.title)}</div>
-      <div style="margin-top:4px;">${area.matches.map(smallTag).join('')}</div>
-    </td>
-  </tr>`;
-  })
+  .map(
+    (area, index) => `  <tr>
+    <td style="width:210px; vertical-align:top; padding:7px 14px 7px 0; ${
+      index < roleFit.length - 1 ? `border-bottom:1px solid #f3f4f6; ` : ''
+    }font-family:${F}; font-size:13.5px; font-weight:600; color:${ink};">${esc(area.title)}</td>
+    <td style="vertical-align:top; padding:7px 0; ${
+      index < roleFit.length - 1 ? `border-bottom:1px solid #f3f4f6; ` : ''
+    }font-family:${F}; font-size:13.5px; line-height:1.5; color:${text};">${esc(area.matches.join(', '))}</td>
+  </tr>`
+  )
   .join('\n')}
 </table>`
     : '';
 
   const experienceHtml = experiences.length
-    ? `${sectionTitle('briefcase-accent', 'Work Experience')}
+    ? `${heading('Professional Experience')}
 ${experiences
   .map(exp => {
     const summary = experienceSummary(exp);
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-bottom:12px; border-left:3px solid ${accent};">
-  <tr>
-    <td style="padding:2px 0 2px 14px; font-family:${FONT};">
-      <div style="font-size:14px; color:#0f172a;"><strong>${esc(exp.position)}</strong> &middot; <span style="color:${accent}; font-weight:600;">${esc(exp.company)}</span></div>
-      <div style="font-size:12px; color:#64748b; margin-top:1px;">${formatDateRange(
-        exp.startDate,
-        exp.endDate,
-        exp.currentlyWorking
-      )}</div>
-      ${summary ? `<div style="font-size:13px; color:#475569; margin-top:4px; line-height:1.5;">${esc(summary)}</div>` : ''}
-    </td>
-  </tr>
-</table>`;
+    return `<div style="margin:0 0 14px 0; font-family:${F};">
+  <div style="font-size:14px; color:${ink};"><strong>${esc(exp.position)}</strong><span style="color:${muted};">&nbsp;&middot;&nbsp;${esc(exp.company)}</span></div>
+  <div style="font-size:12.5px; color:${muted}; margin-top:1px;">${dates(exp)}</div>
+  ${summary ? `<div style="font-size:13.5px; line-height:1.55; color:${text}; margin-top:4px;">${esc(summary)}</div>` : ''}
+</div>`;
   })
   .join('\n')}`
     : '';
 
   const projectsHtml = featuredProjects.length
-    ? `${sectionTitle('code-accent', 'Featured Projects')}
+    ? `${heading('Selected Projects')}
 ${featuredProjects
   .map(p => {
     const summary = shortDescription(p.description || '');
     const links = [
-      p.githubUrl &&
-        `<a href="${esc(p.githubUrl)}" target="_blank" style="display:inline-block; margin-right:16px; font-size:12px; font-weight:600; color:#0f172a; text-decoration:none;">${emailIcon('github-dark', 14)}&nbsp;Source code</a>`,
-      p.projectUrl &&
-        `<a href="${esc(p.projectUrl)}" target="_blank" style="display:inline-block; font-size:12px; font-weight:600; color:${accent}; text-decoration:none;">${emailIcon('external-accent', 14)}&nbsp;Live demo</a>`,
+      p.githubUrl && iconLink(p.githubUrl, 'github-navy', 'Source code'),
+      p.projectUrl && iconLink(p.projectUrl, 'external-navy', 'Live demo'),
     ].filter(Boolean);
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-bottom:12px; background-color:#ffffff; border:1px solid #e2e8f0; border-radius:8px;">
-  <tr>
-    <td style="padding:14px 16px; font-family:${FONT};">
-      <div style="font-size:14.5px; font-weight:700; color:#0f172a;">${esc(p.name)}</div>
-      ${summary ? `<div style="font-size:13px; color:#475569; margin-top:4px; line-height:1.5;">${esc(summary)}</div>` : ''}
-      ${p.technologies?.length ? `<div style="margin-top:8px;">${p.technologies.slice(0, 6).map(smallTag).join('')}</div>` : ''}
-      ${links.length ? `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed #e2e8f0;">${links.join('')}</div>` : ''}
-    </td>
-  </tr>
-</table>`;
+    return `<div style="margin:0 0 16px 0; font-family:${F};">
+  <div style="font-size:14px; font-weight:700; color:${ink};">${esc(p.name)}</div>
+  ${summary ? `<div style="font-size:13.5px; line-height:1.55; color:${text}; margin-top:3px;">${esc(summary)}</div>` : ''}
+  ${p.technologies?.length ? `<div style="font-size:12.5px; color:${muted}; margin-top:4px;">${esc(p.technologies.slice(0, 6).join('  ·  '))}</div>` : ''}
+  ${links.length ? `<div style="margin-top:6px;">${links.join(linkSeparator)}</div>` : ''}
+</div>`;
   })
   .join('\n')}`
     : '';
 
-  const linkButtons = [
-    portfolioUrl && linkButton(portfolioUrl, 'globe-white', 'Portfolio', accent),
-    githubUrl && linkButton(githubUrl, 'github-white', 'GitHub', '#0f172a'),
-    linkedinUrl && linkButton(linkedinUrl, 'linkedin-white', 'LinkedIn', '#0a66c2'),
+  const signatureLinks = [
+    portfolioUrl && iconLink(portfolioUrl, 'globe-navy', 'Portfolio'),
+    githubUrl && iconLink(githubUrl, 'github-navy', 'GitHub'),
+    linkedinUrl && iconLink(linkedinUrl, 'linkedin-navy', 'LinkedIn'),
   ].filter(Boolean);
-  const linksHtml = linkButtons.length
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:22px; background-color:${bg}; border-radius:10px;">
-  <tr>
-    <td style="padding:16px 18px 8px 18px; font-family:${FONT};">
-      <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:10px;">See more of my work</div>
-      ${linkButtons.join('')}
-    </td>
-  </tr>
-</table>`
-    : '';
 
   const bodyHtml = wrapHtml(`${headerHtml}
-
-<p>Dear Hiring Manager,</p>
-
-<p>I am writing to apply for the <strong>${esc(targetPosition)}</strong> position at <strong style="color:${accent};">${esc(companyName)}</strong>. I enjoy keeping applications healthy for the people who rely on them: reproducing issues, tracing them through code, databases and hosting, and communicating clearly until they are resolved.</p>
-
+${para('Dear Hiring Manager,')}
+${para(
+  `I am writing to apply for the <strong style="color:${ink};">${esc(targetPosition)}</strong> position at <strong style="color:${ink};">${esc(companyName)}</strong>. My background is in building and supporting web applications, and I enjoy diagnosing issues across code, databases and hosting environments, communicating clearly with users, and seeing each problem through to resolution.`
+)}
 ${roleFitHtml}
-
 ${experienceHtml}
-
 ${projectsHtml}
-
-${linksHtml}
-
-<p style="margin-top:24px;">I would welcome the chance to help <strong style="color:${accent};">${esc(companyName)}</strong> keep its applications reliable for its clients, and to discuss how I can contribute to your support team.</p>
-
-<p>Thank you for your time and consideration.</p>
-
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+<div style="height:10px; line-height:10px; font-size:1px;">&nbsp;</div>
+${para(
+  `I would welcome the opportunity to discuss how I can help <strong style="color:${ink};">${esc(companyName)}</strong> keep its applications reliable for its clients. Thank you for your time and consideration.`
+)}
+<div style="margin-top:22px; font-family:${F}; font-size:14px; color:${text};">Best regards,</div>
+<div style="margin-top:6px; font-family:${F}; font-size:15px; font-weight:700; color:${ink};">${esc(fullName)}</div>
+<div style="font-family:${F}; font-size:13px; color:${muted}; margin-top:1px;">${esc(targetPosition)}</div>
+${signatureLinks.length ? `<div style="margin-top:10px;">${signatureLinks.join(linkSeparator)}</div>` : ''}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:22px;">
+  <tr><td style="border-top:1px solid ${rule}; font-size:1px; line-height:1px;">&nbsp;</td></tr>
+</table>
+<p style="margin:12px 0 0 0; font-family:${F}; font-size:13px; line-height:1.6; color:${text};"><strong style="color:${ink};">Attachment:</strong> Please find my resume attached for your review and consideration, which provides further details about my qualifications, technical skills, professional experience, and relevant projects.</p>`);
 
   return {
     subject: `Application for ${targetPosition} - ${fullName}`,
