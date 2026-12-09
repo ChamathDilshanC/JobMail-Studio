@@ -85,81 +85,117 @@ function formatSocialLinks(socialLinks?: {
 }
 
 /**
- * Render social links as HTML anchors, styled with the template's accent color
+ * Shared header at the top of every template: the name over an accent rule.
+ * Contact details live in the signature (renderContactFooterHtml).
  */
-function renderSocialLinksHtml(
-  socialLinks:
-    | {
-        github?: string;
-        linkedin?: string;
-        portfolio?: string;
-        twitter?: string;
-        website?: string;
-        other?: string;
-      }
-    | undefined,
-  accent: string
-): string {
-  if (!socialLinks) return '';
-
-  const links: string[] = [];
-  if (socialLinks.linkedin)
-    links.push(
-      `<a href="${socialLinks.linkedin}" style="color:${accent}; text-decoration:none; font-weight:600;">LinkedIn</a>`
-    );
-  if (socialLinks.github)
-    links.push(
-      `<a href="${socialLinks.github}" style="color:${accent}; text-decoration:none; font-weight:600;">GitHub</a>`
-    );
-  if (socialLinks.portfolio)
-    links.push(
-      `<a href="${socialLinks.portfolio}" style="color:${accent}; text-decoration:none; font-weight:600;">Portfolio</a>`
-    );
-  if (socialLinks.website)
-    links.push(
-      `<a href="${socialLinks.website}" style="color:${accent}; text-decoration:none; font-weight:600;">Website</a>`
-    );
-  if (socialLinks.twitter)
-    links.push(
-      `<a href="${socialLinks.twitter}" style="color:${accent}; text-decoration:none; font-weight:600;">Twitter</a>`
-    );
-
-  return links.join('&nbsp;&nbsp;&middot;&nbsp;&nbsp;');
-}
-
-/**
- * Shared "letterhead" header used at the top of every template - name,
- * contact line, and social links, underlined in the template's accent color.
- */
-function renderHeaderHtml(
-  fullName: string,
-  personalInfo: { email?: string; phone?: string; location?: string },
-  socialLinks: ResumeData['socialLinks'],
-  accent: string
-): string {
-  const contactParts = [
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location,
-  ].filter(Boolean);
-  const linksHtml = renderSocialLinksHtml(socialLinks, accent);
-
+function renderHeaderHtml(fullName: string, accent: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
   <tr>
     <td style="padding-bottom:12px; border-bottom:3px solid ${accent};">
       <div style="font-size:22px; font-weight:700; color:#111827; font-family:${FONT};">${fullName}</div>
-      <div style="font-size:13px; color:#6b7280; margin-top:6px; font-family:${FONT};">${contactParts.join(
-    '&nbsp;&nbsp;|&nbsp;&nbsp;'
-  )}</div>
-      ${
-        linksHtml
-          ? `<div style="font-size:13px; margin-top:6px; font-family:${FONT};">${linksHtml}</div>`
-          : ''
-      }
     </td>
   </tr>
 </table>
 <div style="height:24px; line-height:24px; font-size:1px;">&nbsp;</div>`;
+}
+
+interface ContactDetails {
+  personalInfo: { email?: string; phone?: string; location?: string };
+  socialLinks?: ResumeData['socialLinks'];
+}
+
+const SIGNATURE_FONT = "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif";
+const SIGNATURE_LINK_COLOR = '#1e3a8a';
+
+/**
+ * Signature contact block: email / phone / location with icons, then
+ * Portfolio / GitHub / LinkedIn (and a separate Website) as icon links.
+ * Email and phone are explicit links without underline so Gmail does not
+ * auto-link and underline them.
+ */
+function renderContactFooterHtml(
+  { personalInfo, socialLinks }: ContactDetails,
+  options: { showContact?: boolean } = {}
+): string {
+  const showContact = options.showContact !== false;
+  const esc = escapeHtml;
+  const contactItem = (icon: string, value: string, href?: string) => {
+    const label = `<span style="vertical-align:middle; padding-left:5px; text-decoration:none;">${esc(value)}</span>`;
+    const inner = `${emailIcon(icon, 12)}${label}`;
+    return href
+      ? `<a href="${esc(href)}" style="font-family:${SIGNATURE_FONT}; font-size:12.5px; color:#6b7280; text-decoration:none; white-space:nowrap;">${inner}</a>`
+      : `<span style="font-family:${SIGNATURE_FONT}; font-size:12.5px; color:#6b7280; white-space:nowrap;">${inner}</span>`;
+  };
+  const iconLink = (href: string, icon: string, label: string) =>
+    `<a href="${esc(href)}" target="_blank" style="font-family:${SIGNATURE_FONT}; font-size:13px; font-weight:600; color:${SIGNATURE_LINK_COLOR}; text-decoration:none; white-space:nowrap;">${emailIcon(icon, 14)}<span style="vertical-align:middle; text-decoration:none; padding-left:5px;">${label}</span></a>`;
+
+  const email = personalInfo.email?.trim();
+  const phone = personalInfo.phone?.trim();
+  const location = personalInfo.location?.trim();
+  const contacts = showContact
+    ? [
+        email && contactItem('envelope-muted', email, `mailto:${email}`),
+        phone && contactItem('phone-muted', phone, `tel:${phone.replace(/[^\d+]/g, '')}`),
+        location && contactItem('location-muted', location),
+      ].filter(Boolean)
+    : [];
+
+  const portfolio = socialLinks?.portfolio?.trim();
+  const website = socialLinks?.website?.trim();
+  const links = [
+    (portfolio || website) && iconLink((portfolio || website)!, 'globe-navy', 'Portfolio'),
+    socialLinks?.github?.trim() && iconLink(socialLinks.github.trim(), 'github-navy', 'GitHub'),
+    socialLinks?.linkedin?.trim() && iconLink(socialLinks.linkedin.trim(), 'linkedin-navy', 'LinkedIn'),
+    portfolio && website && website !== portfolio && iconLink(website, 'globe-navy', 'Website'),
+  ].filter(Boolean);
+
+  return [
+    contacts.length
+      ? `<div style="margin-top:6px;">${contacts.join('<span style="padding:0 8px;">&nbsp;</span>')}</div>`
+      : '',
+    links.length
+      ? `<div style="margin-top:10px;">${links.join('<span style="color:#d1d5db; padding:0 10px;">|</span>')}</div>`
+      : '',
+  ].join('\n');
+}
+
+/** Plain-text twin of renderContactFooterHtml. */
+function contactFooterText({ personalInfo, socialLinks }: ContactDetails): string {
+  const lines: string[] = [];
+  const contact = [personalInfo.email, personalInfo.phone, personalInfo.location]
+    .map(value => value?.trim())
+    .filter(Boolean)
+    .join(' | ');
+  if (contact) lines.push(contact);
+  const portfolio = socialLinks?.portfolio?.trim() || socialLinks?.website?.trim();
+  if (portfolio) lines.push(`Portfolio: ${portfolio}`);
+  if (socialLinks?.github?.trim()) lines.push(`GitHub: ${socialLinks.github.trim()}`);
+  if (socialLinks?.linkedin?.trim()) lines.push(`LinkedIn: ${socialLinks.linkedin.trim()}`);
+  return lines.join('\n');
+}
+
+/**
+ * Plain text: drop the old letterhead (name + contact lines before the first
+ * blank line) and put the contact details under the signature name instead.
+ */
+function moveTextContactToSignature(
+  bodyText: string,
+  fullName: string,
+  contact: ContactDetails
+): string {
+  let text = bodyText;
+  if (fullName && text.startsWith(`${fullName}\n`)) {
+    const blank = text.indexOf('\n\n');
+    if (blank !== -1) text = text.slice(blank + 2);
+  }
+  const footer = contactFooterText(contact);
+  if (!footer || !fullName) return text;
+  const marker = `\n${fullName}`;
+  const at = text.lastIndexOf(marker);
+  const next = text.charAt(at + marker.length);
+  if (at === -1 || (next !== '\n' && next !== '')) return `${text}\n\n${footer}`;
+  const insertAt = at + marker.length;
+  return `${text.slice(0, insertAt)}\n${footer}${text.slice(insertAt)}`;
 }
 
 /**
@@ -178,10 +214,12 @@ function renderClosingHtml(
   fullName: string,
   signOff: string,
   accent: string,
-  bg: string
+  bg: string,
+  contact: ContactDetails
 ): string {
   return `<p style="margin-top:28px; font-family:${FONT}; font-size:14px; color:#333;">${signOff},<br>
 <strong>${fullName}</strong></p>
+${renderContactFooterHtml(contact)}
 
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:24px;">
   <tr><td style="border-top:1px solid #e5e7eb; font-size:1px; line-height:1px;">&nbsp;</td></tr>
@@ -197,10 +235,12 @@ function renderClosingHtml(
 function renderSimpleClosingHtml(
   fullName: string,
   signOff: string,
-  accent: string
+  accent: string,
+  contact: ContactDetails
 ): string {
   return `<p style="margin-top:28px; font-family:${FONT}; font-size:14px; color:#333;">${signOff},<br>
 <strong>${fullName}</strong></p>
+${renderContactFooterHtml(contact)}
 
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:24px;">
   <tr><td style="border-top:1px solid #e5e7eb; font-size:1px; line-height:1px;">&nbsp;</td></tr>
@@ -296,12 +336,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -337,7 +372,7 @@ ${
 
 <p>Thank you for considering my application. I look forward to hearing from you.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - ${fullName}`,
@@ -414,12 +449,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -455,7 +485,7 @@ ${
 
 <p>Thank you for considering my application. I look forward to hearing from you.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${targetPosition} - ${fullName}`,
@@ -518,12 +548,7 @@ Sincerely,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -560,7 +585,7 @@ ${recentProjects
 
 <p>I would appreciate the opportunity to discuss how my skill set aligns with your needs.</p>
 
-${renderClosingHtml(fullName, 'Sincerely', accent, bg)}`);
+${renderClosingHtml(fullName, 'Sincerely', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Skilled ${position} Ready to Contribute - ${fullName}`,
@@ -622,12 +647,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -668,7 +688,7 @@ ${exp.responsibilities
 
 <p style="margin-top:22px;">I am particularly interested in <strong style="color:${accent};">${companyName}</strong> because of your reputation for excellence. My experience has prepared me to make immediate contributions to your team.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Experienced ${position} Seeking New Opportunity - ${fullName}`,
@@ -734,12 +754,7 @@ Sincerely,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -798,7 +813,7 @@ ${p.keyFeatures
 
 <p>Thank you for your consideration.</p>
 
-${renderClosingHtml(fullName, 'Sincerely', accent, bg)}`);
+${renderClosingHtml(fullName, 'Sincerely', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - Portfolio Included`,
@@ -840,13 +855,13 @@ Thank you for your time and consideration. I look forward to hearing from you.
 Kind regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, personalInfo, socialLinks, '#1d4ed8')}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, '#1d4ed8')}
 <p>Dear ${greeting},</p>
 <p>I am writing to apply for the <strong>${position}</strong> position at <strong style="color:#1d4ed8;">${companyName}</strong>. With ${qualification}, I am genuinely interested in the opportunity to contribute to your team and continue developing in a professional environment.</p>
 <p>My background includes ${experience}. I also bring experience with <strong>${technicalSkills}</strong>, which I believe can support the responsibilities of this role. I approach new work with care, communicate clearly with teammates, and focus on delivering reliable results without overstating my experience.</p>
 <p>I would welcome the opportunity to discuss how my background could contribute to <strong style="color:#1d4ed8;">${companyName}</strong>. My resume/CV is attached for your review, and I would be pleased to provide any additional information.</p>
 <p>Thank you for your time and consideration. I look forward to hearing from you.</p>
-${renderClosingHtml(fullName, 'Kind regards', '#1d4ed8', '#eff6ff')}`);
+${renderClosingHtml(fullName, 'Kind regards', '#1d4ed8', '#eff6ff', { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} at ${companyName}`,
@@ -906,14 +921,14 @@ Thank you for considering my application. I would welcome the opportunity to dis
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, personalInfo, socialLinks, '#0f766e')}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, '#0f766e')}
 <p>Dear ${greeting},</p>
 <p>I am excited to apply for the <strong>${position}</strong> position at <strong style="color:#0f766e;">${companyName}</strong>. My technical background includes <strong>${technicalSkills}</strong>, with practical experience building, testing, and improving software solutions.</p>
 <p>One relevant example is <strong>${project?.name || 'a recent practical development project'}</strong>${project?.description ? `, ${project.description}` : ''}. This work strengthened my ability to translate requirements into maintainable features, investigate technical problems, and improve the user experience. I value thoughtful collaboration, clear communication, and steady learning when working with a team.</p>
 <p>I would be glad to bring this approach to <strong style="color:#0f766e;">${companyName}</strong>. My portfolio and GitHub profile are included below, and my CV is attached for additional context.</p>
 ${projectLinks ? `<p>${projectLinks.replace(/\n/g, '<br>')}</p>` : '<p>Portfolio and GitHub links are available on request.</p>'}
 <p>Thank you for considering my application. I would welcome the opportunity to discuss how my skills and project experience could support your team.</p>
-${renderClosingHtml(fullName, 'Best regards', '#0f766e', '#f0fdfa')}`);
+${renderClosingHtml(fullName, 'Best regards', '#0f766e', '#f0fdfa', { personalInfo, socialLinks })}`);
 
   return {
     subject: `${position} Application - Technical Skills and Portfolio`,
@@ -978,12 +993,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -1029,7 +1039,7 @@ ${recentEducation
 
 <p style="margin-top:22px;">I am particularly excited about <strong style="color:${accent};">${companyName}</strong> because of your innovative approach. My unique perspective combined with my skills would bring fresh insights to your team.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Transitioning Professional Applying for ${position}`,
@@ -1162,12 +1172,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <!-- Recruiter Quick Summary Banner -->
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-bottom:20px; background-color:${bg}; border-left:4px solid ${accent}; border-radius:6px;">
@@ -1324,7 +1329,7 @@ ${education
 
 <p style="margin-top:22px; font-size:14.5px; color:#334155; line-height:1.6;">I am eager to contribute to <strong style="color:${accent};">${companyName}</strong>'s growth and engineering excellence. I welcome the opportunity to discuss how my technical foundation, project portfolio, and problem-solving mindset align with your goals.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - ${fullName}`,
@@ -1388,12 +1393,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -1427,7 +1427,7 @@ ${
 
 <p>Thank you for your time and consideration.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Interested in Opportunities at ${companyName} - ${fullName}`,
@@ -1489,12 +1489,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -1520,7 +1515,7 @@ ${renderBannerHtml(
 
 <p>Thank you for considering my application.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Referred by ${referralName || 'a Colleague'} for ${position} - ${fullName}`,
@@ -1574,12 +1569,7 @@ Thank you again for your time and consideration.
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -1601,7 +1591,7 @@ ${
 
 <p>Thank you again for your time and consideration.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Thank You - ${position} Interview`,
@@ -1652,12 +1642,7 @@ Thank you again for your consideration - I look forward to hearing from you.
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -1679,7 +1664,7 @@ ${
 
 <p>Thank you again for your consideration - I look forward to hearing from you.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Following Up: ${position} Application - ${fullName}`,
@@ -1726,12 +1711,7 @@ I know your time is valuable, so I'm happy to work around your schedule. Thank y
 Best,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Hi${greetingName},</p>
 
@@ -1748,7 +1728,7 @@ ${fullName}`;
 
 <p style="margin-top:18px;">I know your time is valuable, so I'm happy to work around your schedule. Thank you for considering, and I hope to connect soon.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Quick Question About ${companyName} - ${fullName}`,
@@ -1808,12 +1788,7 @@ Thank you again for your understanding, and best wishes to the team.
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -1837,7 +1812,7 @@ ${
 <p>Thank you again for your understanding, and best wishes to the team.</p>`
 }
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Re: Offer for ${position} at ${companyName}`,
@@ -1906,12 +1881,7 @@ Sincerely,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -1960,7 +1930,7 @@ ${topProjects
 
 <p style="margin-top:18px;">I would welcome the opportunity to grow with <strong style="color:${accent};">${companyName}</strong> and contribute wherever I'm needed. Thank you for considering my application.</p>
 
-${renderClosingHtml(fullName, 'Sincerely', accent, bg)}`);
+${renderClosingHtml(fullName, 'Sincerely', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - ${fullName}`,
@@ -2016,12 +1986,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -2052,7 +2017,7 @@ ${
 
 <p style="margin-top:18px;">I'd welcome the chance to discuss how I can contribute to <strong style="color:${accent};">${companyName}</strong>'s remote team. Thank you for your consideration.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for Remote ${position} - ${fullName}`,
@@ -2107,12 +2072,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear Hiring Manager,</p>
 
@@ -2149,7 +2109,7 @@ ${topProjects
 
 <p style="margin-top:18px;">I'd love to walk you through any of these in more detail. Thank you for taking a look.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - Work Samples Included`,
@@ -2192,12 +2152,7 @@ Thank you again, and I look forward to speaking soon.
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -2211,7 +2166,7 @@ ${fullName}`;
 
 <p>Thank you again, and I look forward to speaking soon.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Re: Interview for ${position} - ${fullName}`,
@@ -2254,12 +2209,7 @@ I apologize for any inconvenience this may cause, and I appreciate your understa
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -2271,7 +2221,7 @@ ${fullName}`;
 
 <p>I apologize for any inconvenience this may cause, and I appreciate your understanding.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Rescheduling Request - ${position} Interview`,
@@ -2319,12 +2269,7 @@ Please don't hesitate to reach out if any further detail would be useful as you 
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -2340,7 +2285,7 @@ ${
 
 <p>Please don't hesitate to reach out if any further detail would be useful as you continue the process. Thank you again for the thoughtful conversation.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Following Up With Additional Information - ${position}`,
@@ -2383,12 +2328,7 @@ No pressure at all - I'd just love to stay on your radar, or hear any advice you
 Best,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Hi${greetingName},</p>
 
@@ -2402,7 +2342,7 @@ ${fullName}`;
 
 <p>No pressure at all - I'd just love to stay on your radar, or hear any advice you might have. Thanks again for connecting!</p>
 
-${renderSimpleClosingHtml(fullName, 'Best', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Great Connecting - ${fullName}`,
@@ -2445,12 +2385,7 @@ Thank you so much,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Hi ${greetingName},</p>
 
@@ -2460,7 +2395,7 @@ ${attachmentNoteText()}`;
 
 <p>No worries at all if the timing isn't right or you're not comfortable doing so - I really appreciate you considering it either way.</p>
 
-${renderClosingHtml(fullName, 'Thank you so much', accent, bg)}`);
+${renderClosingHtml(fullName, 'Thank you so much', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Quick Favor - Referral for ${position} at ${companyName}`,
@@ -2503,12 +2438,7 @@ Please let me know a good time to connect. Thank you again for this opportunity 
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -2520,7 +2450,7 @@ ${fullName}`;
 
 <p>Please let me know a good time to connect. Thank you again for this opportunity - I'm looking forward to it.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Re: Offer for ${position} at ${companyName} - A Quick Discussion`,
@@ -2563,12 +2493,7 @@ Thank you, and I'm excited to join the team.
 Best regards,
 ${fullName}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p>Dear ${greetingName},</p>
 
@@ -2582,7 +2507,7 @@ ${renderBannerHtml('Excited to Join the Team', accent, bg)}
 
 <p>Thank you, and I'm excited to join the team.</p>
 
-${renderSimpleClosingHtml(fullName, 'Best regards', accent)}`);
+${renderSimpleClosingHtml(fullName, 'Best regards', accent, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Confirming Start Date - ${fullName}`,
@@ -2661,12 +2586,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-bottom:24px; background:linear-gradient(135deg, #0d9488, #14b8a6); border-radius:10px; color:#ffffff;">
   <tr>
@@ -2760,7 +2680,7 @@ ${workExperiences
 
 <p style="margin-top:24px; font-size:14.5px; color:#334155; line-height:1.6;">I welcome the opportunity to connect for a quick 15-minute conversation to discuss how my technical expertise can support <strong style="color:${accent};">${companyName}</strong>'s objectives.</p>
 
-${renderClosingHtml(fullName, 'Sincerely', accent, bg)}`);
+${renderClosingHtml(fullName, 'Sincerely', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - ${fullName}`,
@@ -2817,12 +2737,7 @@ Best regards,
 ${fullName}
 ${attachmentNoteText()}`;
 
-  const bodyHtml = wrapHtml(`${renderHeaderHtml(
-    fullName,
-    personalInfo,
-    socialLinks,
-    accent
-  )}
+  const bodyHtml = wrapHtml(`${renderHeaderHtml(fullName, accent)}
 
 <p style="font-size:14.5px; color:#1e293b;">Dear Hiring Manager,</p>
 
@@ -2873,7 +2788,7 @@ ${topProjects
 
 <p style="margin-top:24px; font-size:14.5px; color:#334155; line-height:1.6;">Thank you for taking the time to review my portfolio and application. I look forward to connecting to discuss how my background aligns with ${companyName}'s current engineering priorities.</p>
 
-${renderClosingHtml(fullName, 'Best regards', accent, bg)}`);
+${renderClosingHtml(fullName, 'Best regards', accent, bg, { personalInfo, socialLinks })}`);
 
   return {
     subject: `Application for ${position} - Portfolio Included - ${fullName}`,
@@ -3163,7 +3078,6 @@ function generateSoftwareApplicationSupportEngineer(
   };
 
   // ---------- Plain text ----------
-  const contactParts = [personalInfo.email, personalInfo.phone].filter(Boolean) as string[];
   const textLinks = [
     portfolioUrl && `Portfolio: ${portfolioUrl}`,
     githubUrl && `GitHub: ${githubUrl}`,
@@ -3175,36 +3089,18 @@ function generateSoftwareApplicationSupportEngineer(
 ${paragraphs(false).join('\n\n')}
 
 Sincerely,
-${fullName}${contactParts.length ? `\n${contactParts.join(' | ')}` : ''}${
-    textLinks.length ? `\n${textLinks.join('\n')}` : ''
-  }
+${fullName}${textLinks.length ? `\n${textLinks.join('\n')}` : ''}
 ${attachmentNoteText()}`;
 
   // ---------- HTML ----------
   const para = (html: string) =>
     `<p style="margin:0 0 14px 0; font-family:${F}; font-size:14px; line-height:1.7; color:${text};">${html}</p>`;
-  const iconLink = (href: string, icon: string, label: string) =>
-    `<a href="${esc(href)}" target="_blank" style="font-family:${F}; font-size:13px; font-weight:600; color:${accent}; text-decoration:none; white-space:nowrap;">${emailIcon(icon, 14)}<span style="vertical-align:middle; text-decoration:none; padding-left:5px;">${label}</span></a>`;
-  const linkSeparator = `<span style="color:#d1d5db; padding:0 10px;">|</span>`;
-  const contactItem = (icon: string, value: string) =>
-    `<span style="font-family:${F}; font-size:12.5px; color:${muted}; white-space:nowrap;">${emailIcon(icon, 12)}<span style="vertical-align:middle; padding-left:5px;">${esc(value)}</span></span>`;
-
-  const signatureLinks = [
-    portfolioUrl && iconLink(portfolioUrl, 'globe-navy', 'Portfolio'),
-    githubUrl && iconLink(githubUrl, 'github-navy', 'GitHub'),
-    linkedinUrl && iconLink(linkedinUrl, 'linkedin-navy', 'LinkedIn'),
-  ].filter(Boolean);
-  const contactLine = [
-    personalInfo.email && contactItem('envelope-muted', personalInfo.email),
-    personalInfo.phone && contactItem('phone-muted', personalInfo.phone),
-  ].filter(Boolean);
 
   const bodyHtml = wrapHtml(`${para('Dear Hiring Manager,')}
 ${paragraphs(true).map(para).join('\n')}
 <div style="margin-top:22px; font-family:${F}; font-size:14px; color:${text};">Sincerely,</div>
 <div style="margin-top:6px; font-family:${F}; font-size:15px; font-weight:700; color:${ink};">${esc(fullName)}</div>
-${contactLine.length ? `<div style="margin-top:4px;">${contactLine.join('<span style="padding:0 8px;">&nbsp;</span>')}</div>` : ''}
-${signatureLinks.length ? `<div style="margin-top:10px;">${signatureLinks.join(linkSeparator)}</div>` : ''}
+${renderContactFooterHtml({ personalInfo, socialLinks }, { showContact: false })}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:22px;">
   <tr><td style="border-top:1px solid ${rule}; font-size:1px; line-height:1px;">&nbsp;</td></tr>
 </table>
@@ -3221,6 +3117,24 @@ ${signatureLinks.length ? `<div style="margin-top:10px;">${signatureLinks.join(l
  * Main function to generate email from template
  */
 export function generateEmailFromTemplate(
+  templateId: TemplateType,
+  resumeData: ResumeData,
+  jobDetails: JobDetails
+): GeneratedEmail {
+  const email = generateTemplateEmail(templateId, resumeData, jobDetails);
+  // The support engineer template writes its own signature.
+  if (templateId === TemplateType.SOFTWARE_APPLICATION_SUPPORT_ENGINEER) return email;
+  return {
+    ...email,
+    bodyText: moveTextContactToSignature(
+      email.bodyText,
+      resumeData.personalInfo.fullName || 'Your Name',
+      { personalInfo: resumeData.personalInfo, socialLinks: resumeData.socialLinks }
+    ),
+  };
+}
+
+function generateTemplateEmail(
   templateId: TemplateType,
   resumeData: ResumeData,
   jobDetails: JobDetails
