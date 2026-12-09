@@ -40,9 +40,11 @@ import {
 } from '@/lib/resumeDataService';
 import { fetchBestMatchingSkillsForPosition } from '@/lib/skillsApiClient';
 import {
+  loadTemplateProjects,
   loadTemplateSkills,
   saveTemplateSkills,
   TemplateSkillsMap,
+  withTemplateProjects,
   withTemplateSkills,
 } from '@/lib/templateSkillsService';
 import { scheduleEmail } from '@/lib/scheduledEmailService';
@@ -1580,7 +1582,11 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
     ? resumeData
       ? generateEmailFromTemplate(
           selectedTemplate,
-          withTemplateSkills(resumeData, templateSkills, selectedTemplate),
+          withTemplateProjects(
+            withTemplateSkills(resumeData, templateSkills, selectedTemplate),
+            loadTemplateProjects(user?.uid, resumeData.profileId),
+            selectedTemplate
+          ),
           {
             companyName: formData.companyName,
             position: formData.position,

@@ -33,6 +33,7 @@ export enum TemplateType {
   ASSOCIATE_DEVOPS_ENGINEER = 30,
   IT_SUPPORT_SPECIALIST = 31,
   SOFTWARE_DEVELOPER = 32,
+  SOFTWARE_APPLICATION_SUPPORT_ENGINEER = 33,
 }
 
 export enum TemplateCategory {
@@ -86,6 +87,9 @@ export interface TemplateMetadata {
    *  templates best suited to a direct job application, not situational
    *  follow-ups/networking/offer notes. */
   recommended?: boolean;
+  /** When set, Customize lets the user pick up to this many featured
+   *  projects for the template. */
+  featuredProjectsLimit?: number;
 }
 
 export const TEMPLATE_METADATA: TemplateMetadata[] = [
@@ -414,6 +418,17 @@ export const TEMPLATE_METADATA: TemplateMetadata[] = [
     roleTarget: 'Software Developer',
     recommended: true,
   },
+  {
+    id: TemplateType.SOFTWARE_APPLICATION_SUPPORT_ENGINEER,
+    name: 'Software / Application Support Engineer',
+    subject: 'Application for Software / Application Support Engineer - {Your Name}',
+    preview: 'A support-focused application mapping your skills to .NET, front-end, SQL and hosting requirements',
+    description: 'Role-fit checklist, short work history, four featured projects, and portfolio & GitHub buttons with icons',
+    category: TemplateCategory.ROLE_TARGETED,
+    roleTarget: 'Software / Application Support Engineer',
+    recommended: true,
+    featuredProjectsLimit: 4,
+  },
 ];
 
 export interface RoleTargetDefinition {
@@ -449,5 +464,9 @@ export const ROLE_TARGETED_ROLES: Partial<Record<TemplateType, RoleTargetDefinit
   [TemplateType.SOFTWARE_DEVELOPER]: {
     roleTitle: 'Software Developer',
     focus: 'building maintainable applications, APIs, and user-focused software solutions',
+  },
+  [TemplateType.SOFTWARE_APPLICATION_SUPPORT_ENGINEER]: {
+    roleTitle: 'Software / Application Support Engineer',
+    focus: 'application support, troubleshooting, .NET, SQL databases, and hosting environments',
   },
 };

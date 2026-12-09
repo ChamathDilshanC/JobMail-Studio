@@ -8,11 +8,17 @@ import {
 } from '@/lib/resumeDataService';
 import { fetchBestMatchingSkillsForPosition } from '@/lib/skillsApiClient';
 import {
+  getProjectKey,
   getTemplateSkills,
+  loadTemplateProjects,
   loadTemplateSkills,
+  resetTemplateProjects,
   resetTemplateSkills,
+  saveTemplateProjects,
   saveTemplateSkills,
+  TemplateProjectsMap,
   TemplateSkillsMap,
+  withTemplateProjects,
   withTemplateSkills,
 } from '@/lib/templateSkillsService';
 import {
@@ -24,7 +30,7 @@ import {
 } from '@/lib/templateTypes';
 import { showToast } from '@/lib/toast';
 import { loadFavoriteTemplateIds, toggleFavoriteTemplate } from '@/lib/favoriteTemplates';
-import { Heart, Trash2 } from 'lucide-react';
+import { Check, Heart, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 const CATEGORY_TABS = Object.values(TemplateCategory);
@@ -39,6 +45,7 @@ export default function EmailTemplates() {
   );
   const [resumeData, setResumeData] = useState<ResumeData | null>(null);
   const [templateSkills, setTemplateSkills] = useState<TemplateSkillsMap>({});
+  const [templateProjects, setTemplateProjects] = useState<TemplateProjectsMap>({});
   const [isLoadingResume, setIsLoadingResume] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateType | null>(
@@ -55,6 +62,7 @@ export default function EmailTemplates() {
     useState<TemplateMetadata | null>(null);
   const [customizationDraft, setCustomizationDraft] = useState<{
     skills: string[];
+    projectKeys: string[];
   } | null>(null);
   const [newCustomizationSkill, setNewCustomizationSkill] = useState('');
   const [isSavingCustomization, setIsSavingCustomization] = useState(false);
@@ -74,6 +82,7 @@ export default function EmailTemplates() {
         const data = await loadResumeData(user?.uid);
         setResumeData(data);
         setTemplateSkills(loadTemplateSkills(user?.uid, data?.profileId));
+        setTemplateProjects(loadTemplateProjects(user?.uid, data?.profileId));
       } catch (error) {
         console.error('Error loading resume data:', error);
       } finally {
@@ -150,6 +159,14 @@ export default function EmailTemplates() {
     const template = TEMPLATE_METADATA.find(item => item.id === templateId);
     if (!template) return;
 
+    const projectLimit = template.featuredProjectsLimit || 0;
+    const availableProjectKeys = (resumeData.projects || [])
+      .filter(project => project.name?.trim())
+      .map(getProjectKey);
+    const savedProjectKeys = (templateProjects[templateId.toString()] || []).filter(key =>
+      availableProjectKeys.includes(key)
+    );
+
     setCustomizingTemplate(template);
     setCustomizationDraft({
       skills: [
@@ -159,6 +176,9 @@ export default function EmailTemplates() {
           resumeData.skills?.selectedSkills || []
         ),
       ],
+      projectKeys: savedProjectKeys.length
+        ? savedProjectKeys
+        : availableProjectKeys.slice(0, projectLimit),
     });
     setNewCustomizationSkill('');
   };
@@ -194,6 +214,33 @@ export default function EmailTemplates() {
     setNewCustomizationSkill('');
   };
 
+  const toggleCustomizationProject = (projectKey: string) => {
+    if (!customizationDraft || !customizingTemplate?.featuredProjectsLimit) return;
+    const isSelected = customizationDraft.projectKeys.includes(projectKey);
+    if (
+      !isSelected &&
+      customizationDraft.projectKeys.length >= customizingTemplate.featuredProjectsLimit
+    ) {
+      showToast(
+        'warning',
+        'Project Limit Reached',
+        `This template features up to ${customizingTemplate.featuredProjectsLimit} projects. Remove one first.`
+      );
+      return;
+    }
+
+    setCustomizationDraft(previous =>
+      previous
+        ? {
+            ...previous,
+            projectKeys: isSelected
+              ? previous.projectKeys.filter(key => key !== projectKey)
+              : [...previous.projectKeys, projectKey],
+          }
+        : previous
+    );
+  };
+
   const removeCustomizationSkill = (skillToRemove: string) => {
     setCustomizationDraft(previous =>
       previous
@@ -214,13 +261,16 @@ export default function EmailTemplates() {
       customizingTemplate.id
     );
     setTemplateSkills(nextTemplateSkills);
+    setTemplateProjects(
+      resetTemplateProjects(user.uid, resumeData.profileId, customizingTemplate.id)
+    );
     setCustomizingTemplate(null);
     setCustomizationDraft(null);
     setNewCustomizationSkill('');
     showToast(
       'success',
-      'Template Skills Reset',
-      'This template now uses the skills from Your Information.'
+      'Template Reset',
+      'This template now uses the skills and projects from Your Information.'
     );
   };
 
@@ -246,6 +296,16 @@ export default function EmailTemplates() {
         normalizedSkills
       );
       setTemplateSkills(nextTemplateSkills);
+      if (customizingTemplate.featuredProjectsLimit) {
+        setTemplateProjects(
+          saveTemplateProjects(
+            user.uid,
+            resumeData.profileId,
+            customizingTemplate.id,
+            customizationDraft.projectKeys
+          )
+        );
+      }
       setSelectedTemplateId(customizingTemplate.id);
       localStorage.setItem('selectedTemplateId', customizingTemplate.id.toString());
       setCustomizingTemplate(null);
@@ -253,7 +313,9 @@ export default function EmailTemplates() {
       showToast(
         'success',
         'Template Customized',
-        'Your selected skills were saved to this template only.'
+        customizingTemplate.featuredProjectsLimit
+          ? 'Your selected skills and projects were saved to this template only.'
+          : 'Your selected skills were saved to this template only.'
       );
     } catch (error) {
       console.error('Error saving template customization:', error);
@@ -298,7 +360,11 @@ export default function EmailTemplates() {
 
     const generatedEmail = generateEmailFromTemplate(
       templateId,
-      withTemplateSkills(resumeData, templateSkills, templateId),
+      withTemplateProjects(
+        withTemplateSkills(resumeData, templateSkills, templateId),
+        templateProjects,
+        templateId
+      ),
       sampleJobDetails
     );
 
@@ -625,20 +691,89 @@ export default function EmailTemplates() {
                   )}
                 </div>
               </section>
+
+              {!!customizingTemplate.featuredProjectsLimit &&
+                (resumeData?.projects || []).some(project => project.name?.trim()) && (
+                  <section>
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                          Featured Projects
+                        </h3>
+                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          Pick up to {customizingTemplate.featuredProjectsLimit} projects.
+                          They appear in the email in the order you select them.
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                        {customizationDraft.projectKeys.length}/
+                        {customizingTemplate.featuredProjectsLimit}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(resumeData?.projects || [])
+                        .filter(project => project.name?.trim())
+                        .map(project => {
+                          const projectKey = getProjectKey(project);
+                          const order = customizationDraft.projectKeys.indexOf(projectKey);
+                          const isSelected = order !== -1;
+                          return (
+                            <button
+                              key={projectKey}
+                              type="button"
+                              onClick={() => toggleCustomizationProject(projectKey)}
+                              aria-pressed={isSelected}
+                              className={`flex min-w-0 items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition ${
+                                isSelected
+                                  ? 'border-indigo-300 bg-indigo-50 dark:border-indigo-500/40 dark:bg-indigo-500/10'
+                                  : 'border-gray-200 bg-white hover:border-indigo-200 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800/40 dark:hover:bg-gray-800'
+                              }`}
+                            >
+                              <span
+                                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${
+                                  isSelected
+                                    ? 'bg-[#3b3be3] text-white'
+                                    : 'border border-gray-300 text-transparent dark:border-gray-600'
+                                }`}
+                                aria-hidden="true"
+                              >
+                                {isSelected ? order + 1 : <Check className="h-3 w-3" />}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                                  {project.name}
+                                </span>
+                                {project.technologies?.length > 0 && (
+                                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+                                    {project.technologies.slice(0, 4).join(' · ')}
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </section>
+                )}
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-3 border-t border-gray-200 pt-5 sm:flex-row sm:justify-end dark:border-gray-800">
-              {Object.prototype.hasOwnProperty.call(
+              {(Object.prototype.hasOwnProperty.call(
                 templateSkills,
                 customizingTemplate.id.toString()
-              ) && (
+              ) ||
+                Object.prototype.hasOwnProperty.call(
+                  templateProjects,
+                  customizingTemplate.id.toString()
+                )) && (
                 <button
                   type="button"
                   onClick={resetCustomization}
                   disabled={isSavingCustomization}
                   className="rounded-lg border border-amber-300 px-5 py-2.5 text-sm font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-50 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10"
                 >
-                  Reset to Profile Skills
+                  Reset to Profile Defaults
                 </button>
               )}
               <button
