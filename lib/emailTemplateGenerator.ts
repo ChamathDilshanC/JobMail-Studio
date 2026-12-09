@@ -2934,7 +2934,7 @@ function generateSoftwareApplicationSupportEngineer(
   const muted = '#6b7280';
   const rule = '#e5e7eb';
   const accent = '#1e3a8a';
-  const skillColor = '#0065F8';
+  const skillColor = '#000000';
   const esc = escapeHtml;
 
   const experiences = workExperiences
