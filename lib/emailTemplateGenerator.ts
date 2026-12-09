@@ -2902,110 +2902,104 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/** Keep a description to roughly two lines in the email: whole sentences
- *  while they fit, otherwise the first sentence cut at a word boundary. */
-function shortDescription(value: string, maxLength = 190): string {
-  const text = value.replace(/\s+/g, ' ').trim();
-  if (!text) return '';
+function firstSentence(value: string): string {
+  const text = (value || '').replace(/\s+/g, ' ').trim();
   // Split only where a sentence ends and a new one starts, so "Next.js" or
   // ".NET 8" never count as sentence breaks.
-  const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/);
-  let short = '';
-  for (const sentence of sentences) {
-    const candidate = short ? `${short} ${sentence}` : sentence;
-    if (candidate.length > maxLength) break;
-    short = candidate;
-  }
-  if (!short) {
-    short = `${text
-      .slice(0, maxLength)
-      .replace(/\s+\S*$/, '')
-      .replace(/[,;:\s]+$/, '')}…`;
-  }
-  return short;
+  return text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/)[0] || '';
 }
 
-interface RoleFitArea {
-  title: string;
+/**
+ * Skills a recruiter for a software / application support role expects, in
+ * priority order within each group (JD essentials first: .NET, front-end
+ * basics, SQL databases, IIS/Azure hosting, then supporting tools).
+ * Each entry is shown only when the candidate's own skills, project
+ * technologies (e.g. imported from GitHub) or experience mention it.
+ */
+const SUPPORT_SKILL_CATALOG: Array<{
+  lead: string;
+  limit: number;
   items: Array<{ label: string; pattern: RegExp }>;
-}
-
-/** Requirement areas of a software/application support role. Each area is
- *  shown only when the candidate's own skills, projects, or experience
- *  mention a matching item, so the email never claims what the profile lacks. */
-const SUPPORT_ROLE_FIT_AREAS: RoleFitArea[] = [
+}> = [
   {
-    title: 'Technical & application support',
+    lead: 'back-end development with',
+    limit: 6,
     items: [
-      { label: 'Troubleshooting', pattern: /troubleshoot/ },
-      { label: 'Debugging', pattern: /debug/ },
-      {
-        label: 'Production issue resolution',
-        pattern: /production (bug|issue|incident)|resolved [^.]*bugs|incident/,
-      },
-      {
-        label: 'Technical support',
-        pattern: /technical support|application support|help ?desk|customer support/,
-      },
-      { label: 'Client communication', pattern: /client/ },
+      { label: 'C#', pattern: /(^|[^a-z])c#/i },
+      { label: '.NET', pattern: /(^|[^a-z])\.net\b|dotnet/i },
+      { label: 'ASP.NET Core', pattern: /asp\.?net/i },
+      { label: 'Entity Framework', pattern: /entity framework|ef core/i },
+      { label: 'REST APIs', pattern: /\brest(ful)?\b/i },
+      { label: 'Python', pattern: /\bpython\b/i },
+      { label: 'FastAPI', pattern: /fastapi/i },
+      { label: 'Java', pattern: /\bjava\b(?!script)/i },
+      { label: 'Spring Boot', pattern: /spring boot/i },
+      { label: 'Node.js', pattern: /\bnode(\.?js)?\b/i },
     ],
   },
   {
-    title: '.NET development',
+    lead: 'front-end work with',
+    limit: 5,
     items: [
-      { label: 'C#', pattern: /c#/ },
-      { label: '.NET', pattern: /(^|[^a-z])\.net\b/ },
-      { label: 'ASP.NET', pattern: /asp\.net/ },
-      { label: 'Entity Framework', pattern: /entity framework/ },
-      { label: 'Visual Studio', pattern: /visual studio(?! code)/ },
+      { label: 'HTML5', pattern: /\bhtml/i },
+      { label: 'CSS3', pattern: /\bcss/i },
+      { label: 'JavaScript', pattern: /javascript/i },
+      { label: 'jQuery', pattern: /jquery/i },
+      { label: 'TypeScript', pattern: /typescript/i },
+      { label: 'React', pattern: /\breact\b/i },
+      { label: 'Next.js', pattern: /next\.?js/i },
     ],
   },
   {
-    title: 'Front-end technologies',
+    lead: 'databases including',
+    limit: 5,
     items: [
-      { label: 'HTML5', pattern: /\bhtml/ },
-      { label: 'CSS3', pattern: /\bcss/ },
-      { label: 'JavaScript', pattern: /javascript/ },
-      { label: 'jQuery', pattern: /jquery/ },
-      { label: 'TypeScript', pattern: /typescript/ },
-      { label: 'React', pattern: /\breact\b/ },
+      { label: 'SQL Server', pattern: /sql server|mssql/i },
+      { label: 'PostgreSQL', pattern: /postgres/i },
+      { label: 'MySQL', pattern: /mysql/i },
+      { label: 'SQLite', pattern: /sqlite/i },
+      { label: 'MongoDB', pattern: /mongo/i },
+      { label: 'Redis', pattern: /\bredis\b/i },
+      { label: 'Supabase', pattern: /supabase/i },
+      { label: 'DynamoDB', pattern: /dynamo/i },
+      { label: 'SQL', pattern: /^sql$/i },
     ],
   },
   {
-    title: 'SQL & database management',
+    lead: 'cloud, hosting and DevOps with',
+    limit: 6,
     items: [
-      { label: 'SQL Server', pattern: /sql server|mssql/ },
-      { label: 'SQL', pattern: /(^|[^a-z])sql\b/ },
-      { label: 'PostgreSQL', pattern: /postgres/ },
-      { label: 'MySQL', pattern: /mysql/ },
-      { label: 'MongoDB', pattern: /mongo/ },
-      { label: 'Supabase', pattern: /supabase/ },
-      { label: 'Redis', pattern: /redis/ },
-      { label: 'SQLite', pattern: /sqlite/ },
-      { label: 'MariaDB', pattern: /mariadb/ },
-      { label: 'Oracle', pattern: /oracle/ },
-      { label: 'Firebase', pattern: /firebase|firestore/ },
-      { label: 'DynamoDB', pattern: /dynamo/ },
+      { label: 'Azure', pattern: /azure/i },
+      { label: 'IIS', pattern: /\biis\b/i },
+      { label: 'AWS', pattern: /\baws\b|amazon web services|\bec2\b|\becs\b|fargate/i },
+      { label: 'Docker', pattern: /docker/i },
+      { label: 'Terraform', pattern: /terraform|^hcl$/i },
+      { label: 'GitHub Actions', pattern: /github actions/i },
+      { label: 'CI/CD', pattern: /ci\/cd/i },
+      { label: 'Kubernetes', pattern: /kubernetes|\bk8s\b/i },
+      { label: 'Linux', pattern: /linux/i },
     ],
   },
   {
-    title: 'Hosting & cloud environments',
+    lead: 'quality and support practices such as',
+    limit: 5,
     items: [
-      { label: 'IIS', pattern: /\biis\b/ },
-      { label: 'Azure', pattern: /azure/ },
-      { label: 'AWS', pattern: /\baws\b/ },
-      { label: 'Docker', pattern: /docker/ },
-      { label: 'Linux', pattern: /linux/ },
-      { label: 'CI/CD', pattern: /ci\/cd|github actions/ },
+      { label: 'troubleshooting', pattern: /troubleshoot/i },
+      { label: 'debugging', pattern: /debug/i },
+      { label: 'Postman', pattern: /postman/i },
+      { label: 'pytest', pattern: /pytest/i },
+      { label: 'Playwright', pattern: /playwright/i },
+      { label: 'Jest', pattern: /\bjest\b/i },
+      { label: 'unit testing', pattern: /unit test/i },
     ],
   },
 ];
 
 /**
  * Template 33: Software / Application Support Engineer
- * Restrained, letter-style layout: qualification summary mirrored from
- * support-engineer job posts, short work history, up to four featured
- * projects, and a signature with portfolio/GitHub/LinkedIn icon links.
+ * Cover-letter style email: short narrative paragraphs that highlight the
+ * candidate's technical skills, instead of repeating CV sections. The CV is
+ * attached, so the body only tells the story and links to portfolio/GitHub.
  */
 function generateSoftwareApplicationSupportEngineer(
   resumeData: ResumeData,
@@ -3018,223 +3012,198 @@ function generateSoftwareApplicationSupportEngineer(
   const targetPosition = jobDetails.position?.trim() || role.roleTitle;
   const fullName = personalInfo.fullName || 'Your Name';
 
-  // One font stack on every element: Gmail drops the web-font import, and a
-  // single system font keeps the letter consistent across clients.
+  // One font stack on every element: Gmail drops the web-font import.
   const F = "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif";
   const ink = '#111827';
   const text = '#374151';
   const muted = '#6b7280';
   const rule = '#e5e7eb';
   const accent = '#1e3a8a';
-  const headingColor = '#0065F8';
+  const skillColor = '#0065F8';
+  const esc = escapeHtml;
 
-  const experiences = workExperiences.slice(0, 3);
+  const experiences = workExperiences
+    .filter(exp => exp.position?.trim() && exp.company?.trim())
+    .slice(0, 2);
   const featuredProjects = projects.filter(p => p.name?.trim()).slice(0, 4);
   const portfolioUrl = socialLinks?.portfolio || socialLinks?.website || '';
   const githubUrl = socialLinks?.github || '';
   const linkedinUrl = socialLinks?.linkedin || '';
 
-  // Evidence for the qualification summary comes only from the candidate's profile.
-  const haystack = [
+  // ---------- Skills for the technical paragraph ----------
+  // Evidence: saved skills, every project's technologies (GitHub imports
+  // included), and experience text. The catalog decides order and limits.
+  const evidence = [
     ...skills.selectedSkills,
     ...projects.flatMap(p => [...(p.technologies || []), p.description || '']),
-    ...workExperiences.flatMap(exp => [
-      exp.position,
-      exp.description || '',
-      ...(exp.responsibilities || []),
-    ]),
+    ...workExperiences.flatMap(exp => [exp.description || '', ...(exp.responsibilities || [])]),
   ]
-    .join(' \n ')
-    .toLowerCase();
-  const roleFit = SUPPORT_ROLE_FIT_AREAS.map(area => ({
-    title: area.title,
-    matches: area.items
-      .filter(item => item.pattern.test(haystack))
+    .map(value => value.trim())
+    .filter(Boolean);
+  const skillGroups = SUPPORT_SKILL_CATALOG.map(group => ({
+    lead: group.lead,
+    items: group.items
+      .filter(item => evidence.some(value => item.pattern.test(value)))
       .map(item => item.label),
-  })).filter(area => area.matches.length > 0);
+    limit: group.limit,
+  }))
+    .map(group => ({
+      lead: group.lead,
+      // Generic "SQL" only when no specific database was found.
+      items: (group.items.length > 1 ? group.items.filter(i => i !== 'SQL') : group.items).slice(
+        0,
+        group.limit
+      ),
+    }))
+    .filter(group => group.items.length > 0);
 
-  const experienceSummary = (exp: (typeof experiences)[number]) =>
-    shortDescription(
-      exp.description || (exp.responsibilities || []).filter(Boolean).join(' ')
+  // Headline skills for the opening: the top back-end, database and two
+  // cloud/hosting skills.
+  const pick = (lead: string, count: number) =>
+    skillGroups.find(group => group.lead === lead)?.items.slice(0, count) || [];
+  const headlineSkills = [
+    ...pick('back-end development with', 2),
+    ...pick('databases including', 1),
+    ...pick('cloud, hosting and DevOps with', 2),
+  ];
+
+  const joinList = (items: string[]) =>
+    items.length <= 1
+      ? items.join('')
+      : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+  const isUrl = (value?: string) => !!value && /^https?:\/\//i.test(value.trim());
+
+  // ---------- Shared sentence builders (html flag picks the format) ----------
+  const skillText = (skill: string, html: boolean) =>
+    html ? `<strong style="color:${skillColor}; font-weight:600;">${esc(skill)}</strong>` : skill;
+
+  const linkText = (label: string, url: string | undefined, html: boolean) => {
+    if (!html) return label;
+    if (!isUrl(url)) return `<strong style="color:${ink};">${esc(label)}</strong>`;
+    return `<a href="${esc(url!.trim())}" target="_blank" style="font-family:${F}; color:${accent}; font-weight:600; text-decoration:none; white-space:nowrap;"><span style="vertical-align:middle; text-decoration:none;">${esc(label)}</span><span style="padding-left:2px;">${emailIcon('arrow-up-right-navy', 12)}</span></a>`;
+  };
+
+  const lowerFirst = (value: string) =>
+    value ? value.charAt(0).toLowerCase() + value.slice(1) : value;
+
+  const paragraphs = (html: boolean): string[] => {
+    const out: string[] = [];
+    const strong = (value: string) =>
+      html ? `<strong style="color:${ink};">${esc(value)}</strong>` : value;
+
+    out.push(
+      `I am writing to apply for the ${strong(targetPosition)} role at ${strong(
+        companyName
+      )}. As a software engineer with hands-on experience building, testing and maintaining web applications${
+        headlineSkills.length
+          ? ` with ${joinList(headlineSkills.map(skill => skillText(skill, html)))}`
+          : ''
+      }, I enjoy tracing problems through code, APIs and databases and seeing them through to a reliable fix, which is what draws me to this role.`
     );
-  const dates = (exp: (typeof experiences)[number]) =>
-    formatDateRange(exp.startDate, exp.endDate, exp.currentlyWorking);
 
-  const intro = `I am writing to apply for the ${targetPosition} position at ${companyName}. My background is in building and supporting web applications, and I enjoy diagnosing issues across code, databases and hosting environments, communicating clearly with users, and seeing each problem through to resolution.`;
-  const closing = `I would welcome the opportunity to discuss how I can help ${companyName} keep its applications reliable for its clients. Thank you for your time and consideration.`;
+    if (experiences.length) {
+      const sentences = experiences.map((exp, index) => {
+        const article = /^[aeiou]/i.test(exp.position.trim()) ? 'an' : 'a';
+        const where = `${article} ${html ? esc(exp.position) : exp.position} at ${linkText(
+          exp.company,
+          exp.companyUrl,
+          html
+        )}`;
+        const lead =
+          index === 0
+            ? exp.currentlyWorking
+              ? `In my current role as ${where}`
+              : `During my time as ${where}`
+            : exp.currentlyWorking
+              ? `Alongside this, as ${where}`
+              : `Before that, as ${where}`;
+        const detail = firstSentence(exp.description || (exp.responsibilities || []).find(Boolean) || '')
+          .replace(/[.!?]+$/, '');
+        const body = detail
+          ? `I ${lowerFirst(html ? esc(detail) : detail)}.`
+          : 'I contributed to real client and team projects.';
+        return `${lead}, ${body}`;
+      });
+      out.push(sentences.join(' '));
+    }
+
+    if (skillGroups.length) {
+      const parts = skillGroups.map(
+        group => `${group.lead} ${joinList(group.items.map(item => skillText(item, html)))}`
+      );
+      out.push(
+        `My technical foundation spans ${
+          parts.length > 1 ? `${parts.slice(0, -1).join('; ')}; and ${parts[parts.length - 1]}` : parts[0]
+        }.`
+      );
+    }
+
+    if (featuredProjects.length) {
+      const projectList = featuredProjects.map(p => {
+        const tech = (p.technologies || []).slice(0, 3);
+        const name = linkText(p.name, p.githubUrl || p.projectUrl, html);
+        return tech.length
+          ? `${name} (${tech.map(t => (html ? esc(t) : t)).join(', ')})`
+          : name;
+      });
+      out.push(
+        `Through projects such as ${joinList(
+          projectList
+        )}, I have built and maintained applications end to end, which helps me isolate faults quickly across the application, API and database layers.`
+      );
+    }
+
+    out.push(
+      `I am eager to bring my debugging skills, adaptable mindset and application development background to support ${strong(
+        companyName
+      )}'s clients and systems, with a focus on prompt issue resolution and reliable technical solutions. Thank you for your time and consideration.`
+    );
+    return out;
+  };
 
   // ---------- Plain text ----------
-  const contactLine = [personalInfo.email, personalInfo.phone, personalInfo.location]
-    .filter(Boolean)
-    .join(' | ');
-
-  const textSections: string[] = [];
-  if (roleFit.length) {
-    textSections.push(
-      `QUALIFICATIONS FOR THE ROLE\n${roleFit
-        .map(area => `- ${area.title}: ${area.matches.join(', ')}`)
-        .join('\n')}`
-    );
-  }
-  if (experiences.length) {
-    textSections.push(
-      `PROFESSIONAL EXPERIENCE\n${experiences
-        .map(exp => {
-          const summary = experienceSummary(exp);
-          return `${exp.position}, ${exp.company} (${dates(exp)})${
-            exp.companyUrl?.trim() ? `\n${exp.companyUrl.trim()}` : ''
-          }${summary ? `\n${summary}` : ''}`;
-        })
-        .join('\n\n')}`
-    );
-  }
-  if (featuredProjects.length) {
-    textSections.push(
-      `SELECTED PROJECTS\n${featuredProjects
-        .map(p => {
-          const lines = [p.name];
-          const summary = shortDescription(p.description || '');
-          if (summary) lines.push(summary);
-          if (p.technologies?.length)
-            lines.push(`Technologies: ${p.technologies.slice(0, 6).join(', ')}`);
-          if (p.githubUrl) lines.push(`Source code: ${p.githubUrl}`);
-          if (p.projectUrl) lines.push(`Live demo: ${p.projectUrl}`);
-          return lines.join('\n');
-        })
-        .join('\n\n')}`
-    );
-  }
+  const contactParts = [personalInfo.email, personalInfo.phone].filter(Boolean) as string[];
   const textLinks = [
     portfolioUrl && `Portfolio: ${portfolioUrl}`,
     githubUrl && `GitHub: ${githubUrl}`,
     linkedinUrl && `LinkedIn: ${linkedinUrl}`,
   ].filter(Boolean);
 
-  const bodyText = `${fullName}
-${targetPosition}
-${contactLine}
+  const bodyText = `Dear Hiring Manager,
 
-Dear Hiring Manager,
+${paragraphs(false).join('\n\n')}
 
-${intro}
-
-${textSections.join('\n\n')}
-
-${closing}
-
-Best regards,
-${fullName}${textLinks.length ? `\n${textLinks.join('\n')}` : ''}
+Sincerely,
+${fullName}${contactParts.length ? `\n${contactParts.join(' | ')}` : ''}${
+    textLinks.length ? `\n${textLinks.join('\n')}` : ''
+  }
 ${attachmentNoteText()}`;
 
   // ---------- HTML ----------
-  const esc = escapeHtml;
-  const para = (html: string, extra = '') =>
-    `<p style="margin:0 0 14px 0; font-family:${F}; font-size:14px; line-height:1.65; color:${text};${extra}">${html}</p>`;
-  const heading = (title: string) =>
-    `<div style="margin:28px 0 12px 0; padding-bottom:6px; border-bottom:1px solid ${rule}; font-family:${F}; font-size:11.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:${headingColor};">${title}</div>`;
+  const para = (html: string) =>
+    `<p style="margin:0 0 14px 0; font-family:${F}; font-size:14px; line-height:1.7; color:${text};">${html}</p>`;
   const iconLink = (href: string, icon: string, label: string) =>
     `<a href="${esc(href)}" target="_blank" style="font-family:${F}; font-size:13px; font-weight:600; color:${accent}; text-decoration:none; white-space:nowrap;">${emailIcon(icon, 14)}<span style="vertical-align:middle; text-decoration:none; padding-left:5px;">${label}</span></a>`;
   const linkSeparator = `<span style="color:#d1d5db; padding:0 10px;">|</span>`;
   const contactItem = (icon: string, value: string) =>
-    `<span style="font-family:${F}; font-size:12.5px; color:${muted}; white-space:nowrap;">${emailIcon(icon, 12)}&nbsp;${esc(value)}</span>`;
-
-  const headerHtml = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
-  <tr>
-    <td style="padding-bottom:14px; border-bottom:2px solid ${accent};">
-      <div style="font-family:${F}; font-size:22px; font-weight:700; letter-spacing:0.2px; color:${ink};">${esc(fullName)}</div>
-      <div style="font-family:${F}; font-size:14px; color:${muted}; margin-top:2px;">${esc(targetPosition)}</div>
-      <div style="margin-top:8px;">${[
-        personalInfo.email && contactItem('envelope-muted', personalInfo.email),
-        personalInfo.phone && contactItem('phone-muted', personalInfo.phone),
-        personalInfo.location && contactItem('location-muted', personalInfo.location),
-      ]
-        .filter(Boolean)
-        .join('<span style="padding:0 8px;">&nbsp;</span>')}</div>
-    </td>
-  </tr>
-</table>
-<div style="height:24px; line-height:24px; font-size:1px;">&nbsp;</div>`;
-
-  const roleFitHtml = roleFit.length
-    ? `${heading('Qualifications for the Role')}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
-${roleFit
-  .map(
-    (area, index) => `  <tr>
-    <td style="width:210px; vertical-align:top; padding:7px 14px 7px 0; ${
-      index < roleFit.length - 1 ? `border-bottom:1px solid #f3f4f6; ` : ''
-    }font-family:${F}; font-size:13.5px; font-weight:600; color:${ink};">${esc(area.title)}</td>
-    <td style="vertical-align:top; padding:7px 0; ${
-      index < roleFit.length - 1 ? `border-bottom:1px solid #f3f4f6; ` : ''
-    }font-family:${F}; font-size:13.5px; line-height:1.5; color:${text};">${esc(area.matches.join(', '))}</td>
-  </tr>`
-  )
-  .join('\n')}
-</table>`
-    : '';
-
-  const companyHtml = (exp: (typeof experiences)[number]) => {
-    const url = exp.companyUrl?.trim();
-    if (!url || !/^https?:\/\//i.test(url)) {
-      return `<span style="color:${muted};">${esc(exp.company)}</span>`;
-    }
-    return `<a href="${esc(url)}" target="_blank" style="font-family:${F}; color:${accent}; font-weight:600; text-decoration:none; white-space:nowrap;"><span style="vertical-align:middle; text-decoration:none;">${esc(exp.company)}</span><span style="padding-left:3px;">${emailIcon('arrow-up-right-navy', 13)}</span></a>`;
-  };
-
-  const experienceHtml = experiences.length
-    ? `${heading('Professional Experience')}
-${experiences
-  .map(exp => {
-    const summary = experienceSummary(exp);
-    return `<div style="margin:0 0 14px 0; font-family:${F};">
-  <div style="font-size:14px; color:${ink};"><strong>${esc(exp.position)}</strong><span style="color:${muted};">&nbsp;&middot;&nbsp;</span>${companyHtml(exp)}</div>
-  <div style="font-size:12.5px; color:${muted}; margin-top:1px;">${dates(exp)}</div>
-  ${summary ? `<div style="font-size:13.5px; line-height:1.55; color:${text}; margin-top:4px;">${esc(summary)}</div>` : ''}
-</div>`;
-  })
-  .join('\n')}`
-    : '';
-
-  const projectsHtml = featuredProjects.length
-    ? `${heading('Selected Projects')}
-${featuredProjects
-  .map(p => {
-    const summary = shortDescription(p.description || '');
-    const links = [
-      p.githubUrl && iconLink(p.githubUrl, 'github-navy', 'Source code'),
-      p.projectUrl && iconLink(p.projectUrl, 'external-navy', 'Live demo'),
-    ].filter(Boolean);
-    return `<div style="margin:0 0 16px 0; font-family:${F};">
-  <div style="font-size:14px; font-weight:700; color:${ink};">${esc(p.name)}</div>
-  ${summary ? `<div style="font-size:13.5px; line-height:1.55; color:${text}; margin-top:3px;">${esc(summary)}</div>` : ''}
-  ${p.technologies?.length ? `<div style="font-size:12.5px; color:${muted}; margin-top:4px;">${esc(p.technologies.slice(0, 6).join('  ·  '))}</div>` : ''}
-  ${links.length ? `<div style="margin-top:6px;">${links.join(linkSeparator)}</div>` : ''}
-</div>`;
-  })
-  .join('\n')}`
-    : '';
+    `<span style="font-family:${F}; font-size:12.5px; color:${muted}; white-space:nowrap;">${emailIcon(icon, 12)}<span style="vertical-align:middle; padding-left:5px;">${esc(value)}</span></span>`;
 
   const signatureLinks = [
     portfolioUrl && iconLink(portfolioUrl, 'globe-navy', 'Portfolio'),
     githubUrl && iconLink(githubUrl, 'github-navy', 'GitHub'),
     linkedinUrl && iconLink(linkedinUrl, 'linkedin-navy', 'LinkedIn'),
   ].filter(Boolean);
+  const contactLine = [
+    personalInfo.email && contactItem('envelope-muted', personalInfo.email),
+    personalInfo.phone && contactItem('phone-muted', personalInfo.phone),
+  ].filter(Boolean);
 
-  const bodyHtml = wrapHtml(`${headerHtml}
-${para('Dear Hiring Manager,')}
-${para(
-  `I am writing to apply for the <strong style="color:${ink};">${esc(targetPosition)}</strong> position at <strong style="color:${ink};">${esc(companyName)}</strong>. My background is in building and supporting web applications, and I enjoy diagnosing issues across code, databases and hosting environments, communicating clearly with users, and seeing each problem through to resolution.`
-)}
-${roleFitHtml}
-${experienceHtml}
-${projectsHtml}
-<div style="height:10px; line-height:10px; font-size:1px;">&nbsp;</div>
-${para(
-  `I would welcome the opportunity to discuss how I can help <strong style="color:${ink};">${esc(companyName)}</strong> keep its applications reliable for its clients. Thank you for your time and consideration.`
-)}
-<div style="margin-top:22px; font-family:${F}; font-size:14px; color:${text};">Best regards,</div>
+  const bodyHtml = wrapHtml(`${para('Dear Hiring Manager,')}
+${paragraphs(true).map(para).join('\n')}
+<div style="margin-top:22px; font-family:${F}; font-size:14px; color:${text};">Sincerely,</div>
 <div style="margin-top:6px; font-family:${F}; font-size:15px; font-weight:700; color:${ink};">${esc(fullName)}</div>
-<div style="font-family:${F}; font-size:13px; color:${muted}; margin-top:1px;">${esc(targetPosition)}</div>
+${contactLine.length ? `<div style="margin-top:4px;">${contactLine.join('<span style="padding:0 8px;">&nbsp;</span>')}</div>` : ''}
 ${signatureLinks.length ? `<div style="margin-top:10px;">${signatureLinks.join(linkSeparator)}</div>` : ''}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:22px;">
   <tr><td style="border-top:1px solid ${rule}; font-size:1px; line-height:1px;">&nbsp;</td></tr>
