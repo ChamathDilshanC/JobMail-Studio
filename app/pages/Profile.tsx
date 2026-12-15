@@ -5,11 +5,7 @@ import { GoogleSignInButton } from '@/components/google-sign-in';
 import { OtpInput } from '@/components/ui/otp-input';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  deleteEmailFromHistory,
-  loadEmailHistory,
-  loadEmailHistoryStats,
-} from '@/lib/emailHistoryService';
+import { loadEmailHistory, loadEmailHistoryStats } from '@/lib/emailHistoryService';
 import { fadeInUp, staggerContainer } from '@/lib/motion';
 import { getCachedData, setCachedData } from '@/lib/pageDataCache';
 import { loadResumeData } from '@/lib/resumeDataService';
@@ -504,6 +500,9 @@ export default function Profile({
                       try {
                         const resumeData = await loadResumeData(user?.uid);
                         const emailHistory = await loadEmailHistory(user?.uid);
+                        const jobResponse = await fetch('/api/account/export');
+                        if (!jobResponse.ok) throw new Error('Job data could not be loaded');
+                        const jobData = await jobResponse.json();
 
                         const exportData = {
                           user: {
@@ -512,6 +511,7 @@ export default function Profile({
                           },
                           resumeData,
                           emailHistory,
+                          ...jobData,
                           exportedAt: new Date().toISOString(),
                         };
 
@@ -628,19 +628,21 @@ export default function Profile({
                         type: 'danger',
                         onConfirm: async () => {
                           try {
-                            await fetch(`/api/resume?userId=${user?.uid}`, {
+                            const response = await fetch('/api/account', {
                               method: 'DELETE',
                             });
+                            if (!response.ok) {
+                              // Stay signed in, so the user can try again.
+                              const data = await response.json().catch(() => null);
+                              showToast(
+                                'error',
+                                'Account Not Deleted',
+                                data?.error || 'Please try again.'
+                              );
+                              return;
+                            }
 
-                            const history = await loadEmailHistory(user?.uid);
-                            await Promise.all(
-                              history.map(email =>
-                                deleteEmailFromHistory(user?.uid, email.id)
-                              )
-                            );
-
-                            localStorage.clear();
-                            sessionStorage.clear();
+                            await handleSignOut();
 
                             showToast(
                               'success',
