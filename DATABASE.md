@@ -24,7 +24,7 @@ There is a unique compound index on `{ userId: 1, profileId: 1 }`.
 
 ### `google_auth_tokens`
 
-Stores the server-side OAuth token record keyed by `userId`. Refresh tokens are encrypted before persistence. Do not read or export this collection as application data.
+Stores the server-side OAuth token record keyed by `userId`. Refresh tokens are encrypted before persistence. Do not read or export this collection as application data. Account deletion revokes the token at Google before the record is removed.
 
 ### `email_history`
 
@@ -98,7 +98,9 @@ Shared by all users, without user data. `job_cache` keeps each source result for
 
 ## Ownership and deletion
 
-Application queries should include `userId` in filters. Resume, CV, scheduled-email, cover-letter, and email-history queries use ownership filters, with the user ID taken from the verified session or Google identity. Resume profile deletion removes its tagged CV file. Account deletion (`DELETE /api/account`) removes the user's documents from every collection listed in `lib/account.ts`, then counts what is left and reports any collection that still has data. Add each new collection with user data to that list; a test fails if one is missing.
+Application queries should include `userId` in filters. Resume, CV, scheduled-email, cover-letter, and email-history queries use ownership filters, with the user ID taken from the verified session or Google identity. Resume profile deletion removes its tagged CV file. Account deletion (`DELETE /api/account`) first uses the stored token to revoke the app's Google access, then removes the user's documents from every collection listed in `lib/account.ts`, then counts what is left and reports any collection that still has data. Add each new collection with user data to that list; a test fails if one is missing.
+
+The data export (`GET /api/account/export`) reads every document of the user from `resumes`, `email_history`, `scheduled_emails`, `cover_letters`, `job_preferences`, `job_matches`, and `job_match_runs`. `EXPORT_COLLECTIONS` in `lib/account.ts` lists them with the fields left out. The file contents in `scheduled_emails.attachments` and `resume_cv_files`, the `devresume_connections` link, and `google_auth_tokens` are not exported.
 
 ## Backups and migrations
 

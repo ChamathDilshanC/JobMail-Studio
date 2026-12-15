@@ -88,8 +88,8 @@ Content-Type: application/json
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/account/export` | GET | Return `{ jobPreferences, jobMatches, jobMatchRuns }` for the data export on the Profile page. |
-| `/api/account` | DELETE | Delete everything stored for the signed-in user and end the session. If anything is left, returns `500` with `{ success: false, remaining, error }` and keeps the session, so the user can try again. |
+| `/api/account/export` | GET | Stream the data export on the Profile page: `{ resumeProfiles, emailHistory, scheduledEmails, coverLetters, jobPreferences, jobMatches, jobMatchRuns }`. Each value is a list with every record of the signed-in user. Attached files and internal fields are left out. |
+| `/api/account` | DELETE | Revoke the app's Google access, delete everything stored for the signed-in user, and end the session. Returns `{ success, deleted, googleAccessRevoked }`. Deletion continues when revoking fails; `googleAccessRevoked` is then `false`, and the page says where to remove the access. If any data is left, returns `500` with `{ success: false, remaining, error }` and keeps the session, so the user can try again. |
 
 ## Email history and cover letters
 

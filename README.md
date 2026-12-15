@@ -445,7 +445,7 @@ JobMail-Studio/
 │   │   ├── job-preferences/route.ts        # Saved titles, region, filters, and time
 │   │   ├── job-sources/route.ts            # Sites searched and linked for a region
 │   │   ├── job-matches/                    # List, update, run history, and "Run now"
-│   │   ├── account/                        # Delete the account, export job data
+│   │   ├── account/                        # Delete the account, export all data
 │   │   ├── track/[trackingId]/route.ts     # Open-tracking pixel
 │   │   ├── job-url/parse/route.ts          # SSRF-guarded job posting scraper
 │   │   └── universities/search/route.ts
@@ -588,7 +588,7 @@ Few or no matches? Add related titles, because only full title matches count, an
 ### Managing Your Profile
 
 - View email statistics (sent/total), export your data (JSON), clear cache
-- Sign out with confirmation, or delete your account (removes everything stored for it, including scheduled emails, job matches, and the stored Google token)
+- Sign out with confirmation, or delete your account (removes everything stored for it, including scheduled emails and job matches, and revokes the app's Google access)
 
 ### Template skill behavior
 
@@ -605,7 +605,7 @@ Few or no matches? Add related titles, because only full title matches count, an
 - **Tracking pixel never reveals ID validity** — the endpoint always returns the same 1×1 GIF whether or not a tracking ID matches anything real, so it can't be used to enumerate valid IDs
 - **External job data is untrusted** — job text is converted to plain text on the server, links must be `http` or `https`, and logs never contain titles, addresses, or tokens
 - **Locked navigation & disabled buttons** for unauthenticated users, with tooltip guidance
-- **Data export & account deletion** — download all your data as JSON before deleting; deletion covers every collection with your data, then checks that nothing is left
+- **Data export & account deletion** — download every resume profile, email, scheduled email, cover letter, and job match as JSON before deleting (attached files are not included); deletion covers every collection with your data, then checks that nothing is left
 
 ## 🚢 Deployment
 

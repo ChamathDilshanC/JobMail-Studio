@@ -9,7 +9,10 @@ This file records notable project changes. Releases are also published through G
   - The same job from several sites is shown once, with every location and link, and never returns as new.
   - **Send application** opens Send Email filled in. The match is marked applied after a Gmail send, immediate or scheduled, and links to Email History.
   - Optional daily email with new matches, off by default.
-- Account deletion now runs on the server, covers every collection with user data, and reports anything that is left. The data export includes job matches.
+- Account deletion now runs on the server, covers every collection with user data, and reports anything that is left.
+- Deleting an account also revokes the app's access at Google. If that fails, the account is still deleted and the user is told how to remove the access.
+- The data export now contains every resume profile, email, scheduled email, and cover letter, plus job preferences, matches, and runs. Before, it had only the default profile and the newest 50 emails. `resumeData` is replaced by the list `resumeProfiles`.
+- The privacy policy explains what job searches send to job sources and how long matches are kept.
 - Added a backup GitHub Actions trigger for job matches. The main trigger is a second cron-job.org job; see DEPLOYMENT.md.
 - Corrected the repository address in the setup instructions.
 - Scheduled emails are claimed atomically, so overlapping cron calls cannot send one twice. Interrupted sends are reported instead of repeated.

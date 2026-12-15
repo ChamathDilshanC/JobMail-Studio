@@ -195,8 +195,8 @@ Errors keep the current `{ error: string }` shape.
 | `PATCH /api/job-matches/[id]` | `{ status, emailHistoryId?, appliedVia? }` | `{ match }`; `404` if not the user's |
 | `POST /api/job-matches/run` | none | `{ run }`; `400` without saved titles; `409` while a search is running; `429` with `Retry-After` within an hour of the last manual run |
 | `GET` or `POST /api/cron/job-matches` | `Authorization: Bearer <CRON_SECRET>` | `{ claimed, succeeded, failed, deferred }` |
-| `GET /api/account/export` | none | `{ jobPreferences, jobMatches, jobMatchRuns }` |
-| `DELETE /api/account` | none | `{ success, deleted }`; `500` with `{ success: false, remaining, error }` if anything is left |
+| `GET /api/account/export` | none | The whole data export, with the lists `jobPreferences`, `jobMatches` and `jobMatchRuns` (section 3.3) |
+| `DELETE /api/account` | none | `{ success, deleted, googleAccessRevoked }`; `500` with `{ success: false, remaining, error }` if anything is left |
 
 ### 3.1 Example
 
@@ -225,8 +225,9 @@ Before setting `emailHistoryId`, the server checks that the history record belon
 
 ### 3.3 Export and deletion
 
-The data export on the Profile page includes preferences, matches and runs. It leaves out internal fields and the full
-job descriptions.
+The data export on the Profile page includes all resume profiles, emails, scheduled emails, cover letters, job
+preferences, matches and runs. It leaves out internal fields, attached files and the full job descriptions. The
+response is streamed, so its size does not depend on the platform's response limit.
 
 **Delete Account** uses one authenticated server route, `DELETE /api/account`, which clears:
 
@@ -236,11 +237,13 @@ job descriptions.
 
 `job_cache` and `job_sources` hold no user data.
 
-1. Delete `job_preferences` and `scheduled_emails` first, so no new work starts.
-2. Delete the other collections. One failure does not stop the rest.
-3. Count what remains in **every** collection. If anything is left, return `500` with
+1. Revoke the app's access at Google, while the stored token still exists. If this fails, continue, and tell the user
+   where to remove the access.
+2. Delete `job_preferences` and `scheduled_emails` first, so no new work starts.
+3. Delete the other collections. One failure does not stop the rest.
+4. Count what remains in **every** collection. If anything is left, return `500` with
    `{ success: false, remaining: [...] }`, keep the user signed in, and show a retry message.
-4. Only when nothing is left, clear the session cookie and browser data, then confirm.
+5. Only when nothing is left, clear the session cookie and browser data, then confirm.
 
 A run in progress checks its lease before writing, and checks once more afterwards, so it leaves nothing behind when
 the account is deleted meanwhile.
@@ -331,6 +334,9 @@ general copyright clauses for data from the API.
 The 100 newest Jobicy jobs covered only about 6 hours, so one page a day would miss most of them. If the 10-page
 limit is ever reached, the run statistics record it. Jobicy also offers paid direct links and referral links. We use
 neither.
+
+**ITPro.lk needs one request a day.** The first version of this design planned about 11: the list, then single job pages
+for descriptions. The list turned out to include descriptions, companies and websites, so no job page is requested.
 
 **Whole lists are better than title searches where a source allows them.** All users share one ITPro.lk list, so
 its traffic does not grow with the number of titles. The same matcher then runs on every source. ITPro.lk lists

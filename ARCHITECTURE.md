@@ -47,7 +47,7 @@ flowchart TB
 - `lib/googleAuth.ts`, `lib/sendGmail.ts`, and `lib/gmailClient.ts` handle OAuth/token refresh and Gmail message construction.
 - `lib/resumeAiParser.ts` and `lib/coverLetterAi.ts` call Gemini only on server-side API paths.
 - `lib/jobs/` holds Daily Job Matches: title matching, source adapters, shared cache, scheduler, and Send Email prefill.
-- `lib/account.ts` lists every collection with user data. Account deletion uses it, and a test fails if a collection is missing from it.
+- `lib/account.ts` lists every collection with user data. Account deletion and the data export use it, and a test fails if a collection is missing from it.
 
 ### Server routes
 

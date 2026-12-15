@@ -46,6 +46,8 @@
 
 Some data could not be deleted, and you are still signed in. Try again. If it keeps failing, the response of `DELETE /api/account` names the collections in `remaining`.
 
+If the account was deleted but the page says Google access could not be confirmed as removed, open <https://myaccount.google.com/connections> and remove JobMail Studio there.
+
 ## AI parsing or generation is unavailable
 
 - Confirm `GEMINI_API_KEY` is configured server-side.
