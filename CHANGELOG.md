@@ -4,6 +4,8 @@ This file records notable project changes. Releases are also published through G
 
 ## Unreleased
 
+- Scheduled emails are claimed atomically, so overlapping cron calls cannot send one twice. Interrupted sends are reported instead of repeated.
+- Documented cron-job.org as the main scheduled-email trigger, with GitHub Actions as backup.
 - Enforced session ownership on token refresh and on email, scheduling, cover-letter, and AI-generation routes. Existing users need to sign in once after this release.
 - Added a Vitest suite and a CI test step.
 - Added six role-targeted application templates:

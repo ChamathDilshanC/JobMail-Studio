@@ -19,7 +19,7 @@ For focused lint feedback:
 npm run lint
 ```
 
-`npm test` runs the Vitest suites in `tests/`. They cover session signing and route ownership checks and need no database or secrets. Browser flows are not automated, so also use the manual smoke checks below.
+`npm test` runs the Vitest suites in `tests/`. They cover session signing, route ownership checks, and the scheduled-email cron. The cron suite runs an in-memory MongoDB through `mongodb-memory-server`, which downloads a MongoDB binary the first time. No external database or secrets are needed. Browser flows are not automated, so also use the manual smoke checks below.
 
 ## Manual smoke checklist
 

@@ -4,7 +4,7 @@
 
 - **Web host:** Vercel, connected to the GitHub repository.
 - **Database:** MongoDB-compatible storage, currently Azure Cosmos DB for MongoDB.
-- **Scheduled delivery trigger:** GitHub Actions every five minutes.
+- **Scheduled delivery trigger:** cron-job.org every five minutes, with GitHub Actions as a backup.
 - **Email provider:** Gmail API for direct/background sending; Outlook uses a mailto flow from the client.
 - **Production URL:** [https://www.jobemail.me](https://www.jobemail.me).
 
@@ -24,6 +24,26 @@ Required server-side values include `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KE
 
 Never commit these values. Configure them in Vercel Project Settings → Environment Variables.
 
+## Scheduled email trigger (cron-job.org)
+
+Deploy the version that claims each email atomically **before** creating this job. Then sign in to [cron-job.org](https://cron-job.org), choose **Create cronjob**, and enter:
+
+| Setting | Value |
+| --- | --- |
+| Title | `JobMail Studio: scheduled emails` |
+| URL | `https://www.jobemail.me/api/cron/process-scheduled-emails` |
+| Schedule | Every 5 minutes (custom crontab: `*/5 * * * *`) |
+| Request method (Advanced) | `GET` |
+| Header (Advanced) | Key `Authorization`, value `Bearer <CRON_SECRET>` |
+| Notifications | Email when execution fails |
+
+- Use the `www` address. The bare domain redirects, and a redirect can drop the `Authorization` header.
+- Replace `<CRON_SECRET>` with the exact value from Vercel, with one space after `Bearer`. Do not put it in the URL.
+- Run the job once by hand. A correct setup returns `200` with `{"success":true,"checked":...,"sent":...,"failed":...}`. `401` means the header or secret is wrong.
+- If you change `CRON_SECRET`, update Vercel, GitHub Actions, and cron-job.org together.
+
+cron-job.org closes connections after 30 seconds. The route stops starting new emails after 15 seconds, and later calls pick up the rest. Both triggers can stay on: each email is claimed atomically, so overlapping calls do not send it twice.
+
 ## GitHub Actions
 
 ### CI
@@ -38,16 +58,11 @@ npx tsc --noEmit
 
 The build job uses placeholder values only. Production secrets remain in Vercel.
 
-### Scheduled email trigger
+### Scheduled email backup trigger
 
-`.github/workflows/scheduled-email-cron.yml` runs every five minutes and calls:
+`.github/workflows/scheduled-email-cron.yml` calls the scheduled-email route. It is set to every five minutes, but GitHub often delays or skips scheduled runs for hours, so it is only a backup for the [cron-job.org trigger](#scheduled-email-trigger-cron-joborg).
 
-```text
-GET https://www.jobemail.me/api/cron/process-scheduled-emails
-Authorization: Bearer <CRON_SECRET>
-```
-
-The GitHub repository secret `CRON_SECRET` must match the Vercel environment variable exactly. The GitHub schedule is best-effort and may run a few minutes late.
+The GitHub repository secret `CRON_SECRET` must match the Vercel environment variable exactly.
 
 ### Tailored DevResume CV bridge
 

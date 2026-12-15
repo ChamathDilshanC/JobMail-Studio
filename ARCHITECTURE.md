@@ -13,7 +13,7 @@ flowchart TB
     Google[Google OAuth + Gmail API]
     Gemini[Google Gemini API]
     External[Job posting, skills, university, DevResume APIs]
-    Cron[GitHub Actions every 5 minutes]
+    Cron[cron-job.org every 5 minutes, GitHub Actions as backup]
     Vercel[Vercel deployment]
 
     Browser --> UI
@@ -76,8 +76,7 @@ Resume profile fields and the main selected skill list are persisted through `/a
 ## Background scheduling
 
 1. The user creates a pending record through `/api/scheduled-emails`.
-2. GitHub Actions runs `.github/workflows/scheduled-email-cron.yml` every five minutes.
-3. The workflow calls `/api/cron/process-scheduled-emails` with `CRON_SECRET`.
-4. The route obtains a valid access token from the encrypted refresh token, sends due messages through Gmail, and updates scheduled/history records.
-
-GitHub schedule timing is best-effort and may be delayed during platform load.
+2. cron-job.org calls `/api/cron/process-scheduled-emails` every five minutes with `CRON_SECRET`. GitHub Actions (`.github/workflows/scheduled-email-cron.yml`) is a backup trigger.
+3. `lib/scheduledEmailProcessor.ts` claims one due message at a time with an atomic update from `pending` to `sending`, so overlapping calls never share a message.
+4. It obtains an access token from the encrypted refresh token, records `sendStartedAt`, sends through Gmail, marks the message `sent`, and saves history.
+5. If a call is cut off, a later one settles its claim after five minutes. Messages that never reached the send step return to `pending`. Messages that may have been delivered become `failed` with `delivery_unconfirmed` and are never resent automatically.
