@@ -5,10 +5,9 @@ import { GoogleSignInButton } from '@/components/google-sign-in';
 import { OtpInput } from '@/components/ui/otp-input';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
-import { loadEmailHistory, loadEmailHistoryStats } from '@/lib/emailHistoryService';
+import { loadEmailHistoryStats } from '@/lib/emailHistoryService';
 import { fadeInUp, staggerContainer } from '@/lib/motion';
 import { getCachedData, setCachedData } from '@/lib/pageDataCache';
-import { loadResumeData } from '@/lib/resumeDataService';
 import { showToast } from '@/lib/toast';
 import { motion } from 'framer-motion';
 import {
@@ -490,7 +489,7 @@ export default function Profile({
                       Export Data
                     </h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Download all your data in JSON format
+                      Download your resume profiles, emails, cover letters and job matches as JSON. Attached files are not included.
                     </p>
                   </div>
                   <motion.button
@@ -498,20 +497,16 @@ export default function Profile({
                     whileTap={{ scale: 0.97 }}
                     onClick={async () => {
                       try {
-                        const resumeData = await loadResumeData(user?.uid);
-                        const emailHistory = await loadEmailHistory(user?.uid);
-                        const jobResponse = await fetch('/api/account/export');
-                        if (!jobResponse.ok) throw new Error('Job data could not be loaded');
-                        const jobData = await jobResponse.json();
+                        const response = await fetch('/api/account/export');
+                        if (!response.ok) throw new Error('Data could not be loaded');
+                        const data = await response.json();
 
                         const exportData = {
                           user: {
                             name: user?.displayName,
                             email: user?.email,
                           },
-                          resumeData,
-                          emailHistory,
-                          ...jobData,
+                          ...data,
                           exportedAt: new Date().toISOString(),
                         };
 
@@ -664,7 +659,7 @@ export default function Profile({
 
                             setTimeout(() => {
                               window.location.href = '/';
-                            }, 1500);
+                            }, delay);
                           } catch (error) {
                             console.error('Error deleting account:', error);
                             showToast(

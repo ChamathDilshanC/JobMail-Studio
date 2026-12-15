@@ -61,17 +61,76 @@ export async function deleteAccount(
   };
 }
 
-/** The job match part of the data export, without internal fields. */
-export async function exportJobData(db: Db, userId: string) {
-  const own = (name: string, hidden: Record<string, 0>) =>
-    db
-      .collection(name)
-      .find({ userId }, { projection: { _id: 0, userId: 0, expireAt: 0, ...hidden } })
-      .toArray();
-  const [jobPreferences, jobMatches, jobMatchRuns] = await Promise.all([
-    own(JOB_COLLECTIONS.preferences, { lease: 0, attempts: 0, ticks: 0, retryAt: 0 }),
-    own(JOB_COLLECTIONS.matches, { jobHash: 0, urlKeys: 0, runId: 0, description: 0 }),
-    own(JOB_COLLECTIONS.runs, {}),
-  ]);
-  return { jobPreferences: jobPreferences[0] ?? null, jobMatches, jobMatchRuns };
+/**
+ * What the data export contains, with the internal fields to leave out.
+ * Attached files are left out too: they are large, and the user has them.
+ */
+export const EXPORT_COLLECTIONS: {
+  key: string;
+  name: string;
+  hidden?: string[];
+  sort?: Record<string, 1 | -1>;
+}[] = [
+  { key: 'resumeProfiles', name: 'resumes' },
+  { key: 'emailHistory', name: 'email_history', hidden: ['trackingId'], sort: { sentDate: -1 } },
+  {
+    key: 'scheduledEmails',
+    name: 'scheduled_emails',
+    hidden: ['attachments', 'trackingId', 'claimId', 'claimedAt', 'sendStartedAt'],
+  },
+  { key: 'coverLetters', name: 'cover_letters' },
+  {
+    key: 'jobPreferences',
+    name: JOB_COLLECTIONS.preferences,
+    hidden: ['lease', 'attempts', 'ticks', 'retryAt'],
+  },
+  {
+    key: 'jobMatches',
+    name: JOB_COLLECTIONS.matches,
+    hidden: ['jobHash', 'urlKeys', 'runId', 'description'],
+  },
+  { key: 'jobMatchRuns', name: JOB_COLLECTIONS.runs },
+];
+
+async function* exportChunks(db: Db, userId: string): AsyncGenerator<string> {
+  let separator = '{';
+  for (const { key, name, hidden = [], sort } of EXPORT_COLLECTIONS) {
+    yield `${separator}${JSON.stringify(key)}:[`;
+    separator = ',';
+    const projection = Object.fromEntries(['userId', 'expireAt', ...hidden].map(f => [f, 0]));
+    const cursor = db.collection(name).find({ userId }, { projection });
+    if (sort) cursor.sort(sort);
+    let comma = '';
+    for await (const { _id, ...document } of cursor) {
+      yield comma + JSON.stringify({ id: String(_id), ...document });
+      comma = ',';
+    }
+    yield ']';
+  }
+  yield '}';
+}
+
+/**
+ * The user's data as one JSON object. It is streamed one document at a time,
+ * so a long history neither fills the memory nor reaches the response size
+ * limit. If reading fails, the stream breaks off and the download is rejected.
+ */
+export function exportAccount(db: Db, userId: string): ReadableStream<Uint8Array> {
+  const chunks = exportChunks(db, userId);
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        const { value, done } = await chunks.next();
+        if (done) controller.close();
+        else controller.enqueue(encoder.encode(value));
+      } catch (error) {
+        console.error('Data export failed:', error instanceof Error ? error.name : 'unknown');
+        controller.error(new Error('Data export failed'));
+      }
+    },
+    async cancel() {
+      await chunks.return(undefined);
+    },
+  });
 }
