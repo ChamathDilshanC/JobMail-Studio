@@ -3,6 +3,7 @@ import {
   hasStoredRefreshToken,
   storeRefreshTokenIfPresent,
 } from '@/lib/googleAuth';
+import { setSessionCookie } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     const hasRefreshToken =
       storedNewToken || (await hasStoredRefreshToken(user.uid));
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       accessToken: tokens.access_token,
       expiresIn: tokens.expiry_date
         ? Math.max(0, Math.floor((tokens.expiry_date - Date.now()) / 1000))
@@ -89,6 +90,8 @@ export async function POST(request: NextRequest) {
       user,
       hasRefreshToken,
     });
+    setSessionCookie(response, { id: user.uid, email: user.email });
+    return response;
   } catch (error) {
     console.error('Error exchanging Google authorization code:', error);
     return NextResponse.json(

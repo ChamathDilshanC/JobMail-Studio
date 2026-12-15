@@ -96,6 +96,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
           user,
           isLoading: false,
         });
+
+        // The stored profile only drives the UI; the server decides whether
+        // the session is valid. A network failure is not treated as a
+        // sign-out, only an explicit rejection is.
+        fetch('/api/auth/session', { cache: 'no-store' })
+          .then(response => {
+            if (response.status === 401) void endExpiredSession();
+          })
+          .catch(error => console.error('Session check failed:', error));
       } else {
         if (storedToken) {
           console.log('⚠️ OAuth token expired, clearing...');
@@ -243,6 +252,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const handleSignOut = async () => {
     try {
+      // The session cookie is httpOnly, so only the server can remove it.
+      await fetch('/api/auth/session', { method: 'DELETE' }).catch(error =>
+        console.error('Could not end the server session:', error)
+      );
       await clearBrowserCache();
 
       setAuthState({
@@ -264,16 +277,29 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   };
 
+  const endExpiredSession = async () => {
+    // Several requests can be rejected at once; only handle the first.
+    if (!localStorage.getItem(USER_KEY)) return;
+    localStorage.removeItem(USER_KEY);
+    await handleSignOut();
+    showToast(
+      'info',
+      'Please Sign In Again',
+      'Your session has ended. Sign in with Google to continue.'
+    );
+  };
+
   const refreshToken = async () => {
-    const userId = authState.user?.uid;
-    if (!userId) return null;
+    if (!authState.user?.uid) return null;
 
     try {
       const response = await fetch('/api/auth/google/refresh', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
       });
+      if (response.status === 401) {
+        await endExpiredSession();
+        return null;
+      }
       if (!response.ok) return null;
 
       const { accessToken, expiresIn } = await response.json();
