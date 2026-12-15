@@ -1,6 +1,6 @@
 # JobMail Studio — Professional Job Application Email Generator
 
-A modern, feature-rich Next.js application for creating and sending professional job application emails, with server-side Google OAuth (background Gmail sending included), an AI-powered resume builder backed by MongoDB, scheduled sends with open tracking, and seamless Gmail/Outlook sending.
+A modern, feature-rich Next.js application for creating and sending professional job application emails, with server-side Google OAuth (background Gmail sending included), an AI-powered resume builder backed by MongoDB, scheduled sends with open tracking, daily job matches, and seamless Gmail/Outlook sending.
 
 ![Next.js](https://img.shields.io/badge/Next.js-14-black?style=for-the-badge&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript)
@@ -30,7 +30,7 @@ A modern, feature-rich Next.js application for creating and sending professional
 
 ## 🔭 Overview
 
-JobMail Studio lets a job seeker fill in their profile once — either by hand or by uploading an existing resume and letting AI fill it in — then generate and send tailored job-application emails through their own Gmail account, with attachments, in a couple of clicks. Emails can go out immediately or be scheduled for later and still send in the background, even if the browser is closed. Everything runs on a small stack: **Next.js** for the app, **Google OAuth** (server-side auth-code flow) for sign-in, Gmail access, and background sending, **Google Gemini** for AI resume parsing, and **MongoDB** (Azure Cosmos DB for MongoDB) for storage. Current template workflows also support role-targeted skills, per-template customization, reset-to-profile behavior, and a larger before-send preview.
+JobMail Studio lets a job seeker fill in their profile once — either by hand or by uploading an existing resume and letting AI fill it in — then generate and send tailored job-application emails through their own Gmail account, with attachments, in a couple of clicks. Emails can go out immediately or be scheduled for later and still send in the background, even if the browser is closed. A daily search can also find new jobs that match your titles and open them in Send Email, already filled in. Everything runs on a small stack: **Next.js** for the app, **Google OAuth** (server-side auth-code flow) for sign-in, Gmail access, and background sending, **Google Gemini** for AI resume parsing, and **MongoDB** (Azure Cosmos DB for MongoDB) for storage. Current template workflows also support role-targeted skills, per-template customization, reset-to-profile behavior, and a larger before-send preview.
 
 Signed-out visitors land on a marketing landing page; signing in switches to the app shell (sidebar + pages), all rendered client-side at `/`.
 
@@ -43,6 +43,14 @@ Signed-out visitors land on a marketing landing page; signing in switches to the
 **Send Email** — compose, auto-fill from a job URL, pick a template, send via Gmail or Outlook
 
 ![Send Email](docs/screenshots/send-email.png)
+
+**Job Matches** — new jobs whose title fully matches yours, found once a day (shown with sample data)
+
+![Job Matches](docs/screenshots/job-matches.png)
+
+**Job Matches settings** — region, titles, filters, daily time and the optional email
+
+![Job Matches settings](docs/screenshots/job-matches-settings.png)
 
 **Resume Builder** — the 5-step wizard (shown here fully completed, all steps green)
 
@@ -112,6 +120,7 @@ quadrantChart
     AI resume parsing: [0.58, 0.92]
     Email templates: [0.42, 0.55]
     Gmail scheduling: [0.86, 0.67]
+    Daily job matches: [0.74, 0.40]
     DevResume sync: [0.91, 0.84]
 ```
 
@@ -121,7 +130,7 @@ quadrantChart
 graph TB
     subgraph Browser["Browser — Next.js Client Components"]
         Landing["Landing Page\n(signed out)"]
-        UI["Sidebar + Pages\n(SendEmail, ResumeBuilder, Templates,\nHistory, Scheduled, Profile)"]
+        UI["Sidebar + Pages\n(SendEmail, JobMatches, ResumeBuilder,\nTemplates, History, Scheduled, Profile)"]
         AuthCtx["AuthContext"]
     end
 
@@ -132,6 +141,9 @@ graph TB
         RSend["/api/send-email"]
         RSched["/api/scheduled-emails"]
         RCron["/api/cron/process-scheduled-emails"]
+        RJobs["/api/job-preferences, /api/job-sources,\n/api/job-matches"]
+        RJobCron["/api/cron/job-matches"]
+        RAccount["/api/account, /api/account/export"]
         RTrack["/api/track/[trackingId]"]
         RJob["/api/job-url/parse"]
         RUni["/api/universities/search"]
@@ -151,6 +163,7 @@ graph TB
     Skills["Job Portal Skills API"]
     Uni["Hipolabs Universities API"]
     JobPosting["Job posting page\n(Greenhouse/Lever/etc.)"]
+    JobSources["Job sources\n(ITPro.lk, Himalayas, Jobicy)"]
 
     UI -- "sign in (auth-code)" --> AuthCtx
     AuthCtx -- "useGoogleLogin()" --> OAuth
@@ -175,11 +188,21 @@ graph TB
     RCron -- "mint access token from\nstored refresh token" --> OAuth
     RCron -- "send" --> Gmail
 
+    UI -- "titles, matches, Run now" --> RJobs
+    GHA -- "Bearer CRON_SECRET" --> RJobCron
+    RJobs -- "Run now" --> JobSources
+    RJobCron -- "once per query per day" --> JobSources
+    RJobCron -- "optional digest" --> Gmail
+    UI -- "export, delete" --> RAccount
+
     RResume --> Cosmos
     RHist --> Cosmos
     RSend --> Cosmos
     RSched --> Cosmos
     RCron --> Cosmos
+    RJobs --> Cosmos
+    RJobCron --> Cosmos
+    RAccount --> Cosmos
     RTrack --> Cosmos
     RUni --> Uni
 ```
@@ -278,12 +301,48 @@ erDiagram
         string trackingId
         string bodyHtml
         array  attachments
+        string jobMatchId "optional"
+    }
+    JOB_PREFERENCES {
+        string userId PK
+        array  titles
+        string region "LK | GLOBAL"
+        object filters
+        number resultLimit "10 | 15 | 20"
+        string runAtLocal
+        string timeZone
+        date   nextRunAt
+    }
+    JOB_MATCHES {
+        ObjectId _id PK
+        string userId FK
+        string runId FK
+        string title
+        string company
+        array  sources "every posting and link"
+        string status "new | viewed | applied | dismissed"
+        string emailHistoryId "optional"
+        date   expireAt
+    }
+    JOB_MATCH_RUNS {
+        ObjectId _id PK
+        string userId FK
+        string runKey
+        string status
+        array  sources "statistics per source"
+        date   expireAt
     }
     RESUMES ||--o| RESUME_CV_FILES : "userId + profileId"
     RESUMES ||--o{ EMAIL_HISTORY : "userId"
     RESUMES ||--o{ SCHEDULED_EMAILS : "userId"
     RESUMES ||--o| GOOGLE_AUTH_TOKENS : "userId"
+    JOB_PREFERENCES ||--o{ JOB_MATCH_RUNS : "userId"
+    JOB_MATCH_RUNS ||--o{ JOB_MATCHES : "runId"
+    JOB_MATCHES ||--o| EMAIL_HISTORY : "emailHistoryId"
+    JOB_MATCHES ||--o| SCHEDULED_EMAILS : "jobMatchId"
 ```
+
+Two more collections, `job_sources` (on/off switches) and `job_cache` (shared search results), hold no user data. See [DATABASE.md](./DATABASE.md).
 
 **Why this shape:** authentication is deliberately decoupled from storage — every API route treats `userId` (Google's stable `sub` claim) as an opaque string. The CV file blob lives in its own collection (`resume_cv_files`), separate from the `resumes` wizard document, so a normal resume-data load never has to pull a multi-MB base64 blob along with it — only Send Email's "load the CV for this profile" path touches it.
 
@@ -295,7 +354,7 @@ erDiagram
 - **Encrypted refresh tokens** — AES-256-GCM encrypted at rest in MongoDB (`google_auth_tokens`), enabling scheduled emails to send in the background with no browser involved; the refresh token itself never reaches client JavaScript
 - **Protected routes** — locked nav items and disabled buttons for unauthenticated users
 - **SSRF-guarded job URL scraper** — rejects loopback/private/link-local addresses on every DNS-resolved IP (defends against DNS-rebinding), before fetching a pasted job posting URL
-- **Auto cache clearing** on sign-out; account deletion cascades resume profiles, tagged CV files, and email history
+- **Auto cache clearing** on sign-out; account deletion removes every record of the account and reports if anything could not be deleted
 - **Tailored DevResume CV bridge** — role/company details start an isolated workflow, with live progress and a validated short-lived PDF artifact attached to the current email
 
 ### 📧 Email Management
@@ -317,6 +376,20 @@ erDiagram
 - **Open tracking (opt-in, on by default)** — a "Track Email Opens" toggle embeds an invisible pixel that records open count and first/last-opened time, for both immediate and scheduled sends. Still user-toggleable per send, since a hidden tracking pixel is a known spam-filter signal some senders prefer to avoid.
 - **Email History with live open-status updates** — stats (sent/pending/failed/companies) plus a small application "pipeline" view (interview scheduled/offered/rejected). While the History page is open, it silently re-checks for new opens every 15 seconds (paused when the tab isn't visible) and updates the "Opened" badge on a card automatically — no manual refresh needed to see when a recruiter opens your email.
 - **One-click tailored DevResume CV** — when DevResume is connected, enter Company Name and Position, click **Generate DevResume CV**, watch the real-time progress slider, and attach the resulting PDF without leaving the email flow
+
+### 🎯 Daily Job Matches
+
+- **Up to 10 job titles** — add, edit, remove, and reorder them. Only full title matches at the same level are shown, so "Software Engineer" does not find "Senior Software Engineer"
+- **Two search regions** — **Sri Lanka**, or **Global (remote only)** for anywhere or up to 5 countries. On-site jobs abroad are not included yet
+- **One search a day** at your chosen time and time zone, with up to 10, 15, or 20 new jobs, even when the page is closed. **Run now** is available once an hour
+- **Optional filters** — job type, city or district, and remote only
+- **No repeats** — the same job from several sites appears once, with every location and link, and never comes back as new
+- **Send application** — for jobs that accept email, opens Send Email with the recipient, company, position, and template filled in. Nothing is sent automatically. Other jobs open on their own site
+- **Application status** — new, viewed, applied, or dismissed. A sent or scheduled application is linked to Email History
+- **Also search on** — buttons that open LinkedIn, XpressJobs, TopJobs, and other sites in a new tab. The app never fetches those sites
+- **Optional daily email** to yourself when there are new matches (off by default)
+
+Jobs come from [ITPro.lk](https://itpro.lk/), [Himalayas](https://himalayas.app/), and [Jobicy](https://jobicy.com/), each shown as the source on its jobs. Intern.lk support is built in but switched off until the site confirms our use. Expect a few matches a day, not dozens. See [docs/JOB_MATCHING.md](./docs/JOB_MATCHING.md) for the rules and source terms.
 
 ### 👤 Resume Builder
 
@@ -346,6 +419,8 @@ erDiagram
 | Rich text editing | `react-quill-new` |
 | Scheduling | cron-job.org every 5 minutes (GitHub Actions as backup) → protected Next.js API route |
 | Job URL parsing | `cheerio` (HTML parsing) with SSRF guards |
+| Job matches | ITPro.lk, Himalayas, and Jobicy APIs; `zod` validation; `@internationalized/date` for time zones |
+| Tests | Vitest, `mongodb-memory-server` |
 | Notifications | `goey-toast` |
 | Hosting | Vercel |
 | Icons | Lucide React |
@@ -354,7 +429,7 @@ erDiagram
 ## 📁 Project Structure
 
 ```
-Job_Email_Generator/
+JobMail-Studio/
 ├── app/
 │   ├── api/
 │   │   ├── auth/google/exchange/route.ts   # Auth-code → tokens, encrypts + stores refresh token
@@ -366,17 +441,24 @@ Job_Email_Generator/
 │   │   ├── send-email/route.ts             # Gmail API send
 │   │   ├── scheduled-emails/route.ts       # Schedule / list / cancel / delete
 │   │   ├── cron/process-scheduled-emails/route.ts  # Cron-only: sends due emails
+│   │   ├── cron/job-matches/route.ts       # Cron-only: runs due daily job searches
+│   │   ├── job-preferences/route.ts        # Saved titles, region, filters, and time
+│   │   ├── job-sources/route.ts            # Sites searched and linked for a region
+│   │   ├── job-matches/                    # List, update, run history, and "Run now"
+│   │   ├── account/                        # Delete the account, export job data
 │   │   ├── track/[trackingId]/route.ts     # Open-tracking pixel
 │   │   ├── job-url/parse/route.ts          # SSRF-guarded job posting scraper
 │   │   └── universities/search/route.ts
 │   ├── pages/
 │   │   ├── SendEmail.tsx                   # Compose, schedule, edit body, send
+│   │   ├── JobMatches.tsx                  # Daily job matches and search settings
 │   │   ├── ResumeBuilder.tsx               # Wizard + AI Resume upload tab
 │   │   ├── EmailTemplates.tsx              # Template gallery + preview
 │   │   ├── History.tsx                     # Sent email history + stats
 │   │   ├── Scheduled.tsx                   # Pending/sent/failed scheduled emails
 │   │   └── Profile.tsx                     # Account, cache, export, delete
 │   ├── components/
+│   │   ├── jobs/                           # Job card, settings panel, link-out buttons
 │   │   ├── landing/                        # Signed-out marketing landing page
 │   │   ├── ResumeUploadSection.tsx         # AI resume upload tab UI
 │   │   ├── ResumeProfileSwitcher.tsx       # Create/rename/delete/switch profiles
@@ -395,6 +477,8 @@ Job_Email_Generator/
 ├── contexts/
 │   └── AuthContext.tsx                     # Auth-code sign-in, session persistence
 └── lib/
+    ├── jobs/                               # Job matching, sources, cache, and scheduler
+    ├── account.ts                          # Every user collection, for delete and export
     ├── resumeAiParser.ts                   # Gemini call + JSON-schema extraction
     ├── resumeDataService.ts                # Resume + CV file API client
     ├── scheduledEmailService.ts            # Scheduled-email API client
@@ -421,8 +505,8 @@ Job_Email_Generator/
 1. **Clone the repository:**
 
 ```bash
-git clone https://github.com/ChamathDilshanC/Job_Email_Generator---Sender-Gmail-Outlook.git
-cd Job_Email_Generator---Sender-Gmail-Outlook
+git clone https://github.com/ChamathDilshanC/JobMail-Studio.git
+cd JobMail-Studio
 ```
 
 2. **Install dependencies:**
@@ -456,15 +540,16 @@ Defined in `.env.local.example`; copy to `.env.local` and fill in real values. B
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google sign-in (client-side) | [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) |
 | `GOOGLE_CLIENT_SECRET` | **Required.** Server-side exchange of the auth-code sign-in flow for tokens (`/api/auth/google/exchange`) — this is what makes background/scheduled sending possible | Same as above |
 | `TOKEN_ENCRYPTION_KEY` | Any secret string; derives the AES-256-GCM key that encrypts stored Google refresh tokens at rest | Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `CRON_SECRET` | Shared secret the scheduled-email cron job presents as `Authorization: Bearer <CRON_SECRET>` | Generate your own random string; also set in the cron-job.org header and as a GitHub Actions repo secret of the same name |
+| `CRON_SECRET` | Shared secret both cron routes (scheduled emails and job matches) require as `Authorization: Bearer <CRON_SECRET>` | Generate your own random string; also set in the cron-job.org header and as a GitHub Actions repo secret of the same name |
 | `APP_BASE_URL` | Public base URL of this deployment (no trailing slash) — used by the cron job to build tracking-pixel links, since there's no `window.location` in that context | Your deployment's public URL |
-| `MONGODB_URI` | All storage (resumes, CV files, history, scheduled emails, auth tokens) | Azure Portal → Azure Cosmos DB for MongoDB → Connection Strings (or any Mongo-compatible URI) |
+| `MONGODB_URI` | All storage (resumes, CV files, history, scheduled emails, job matches, auth tokens) | Azure Portal → Azure Cosmos DB for MongoDB → Connection Strings (or any Mongo-compatible URI) |
 | `NEXT_PUBLIC_SKILLS_API_KEY` | Skills autosuggest in Resume Builder | Job Portal Skills API |
 | `NEXT_PUBLIC_SKILLS_API_BASE_URL` | Skills API base URL | Job Portal Skills API |
 | `GEMINI_API_KEY` | AI resume parsing (Resume Builder's "Resume" upload tab) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `DEVRESUME_RESUME_ENDPOINT` | Server-side latest-resume PDF bridge | DevResume deployment |
 | `JOBMAIL_INTEGRATION_SECRET` | Shared secret for the DevResume integration | Configure the same value in both services |
 | `DEVRESUME_APP_URL` | DevResume account-connection base URL | DevResume deployment |
+| `HIMALAYAS_API_KEY` | **Optional.** Raises the daily request limit for Himalayas job searches. Job matches work without it | [Himalayas API docs](https://himalayas.app/docs/remote-jobs-api) |
 
 ## 📖 Usage Guide
 
@@ -484,6 +569,16 @@ Defined in `.env.local.example`; copy to `.env.local` and fill in real values. B
 6. **Optional: generate a tailored DevResume CV** — connect DevResume from Profile, fill Company Name and Position, then click **Generate DevResume CV** in the CV source panel. The progress slider updates while the isolated PDF workflow runs.
 7. **Choose Gmail or Outlook**, and **Send Now** or **Schedule for Later** (Gmail only)
 
+### Finding Jobs Every Day
+
+1. Open **Job Matches**, choose a region, and add the job titles you want
+2. Pick a daily time, time zone, and number of jobs, turn on **Search every day**, and save. Or press **Run now**
+3. For each match, choose **Send application** or **Apply on site**, or dismiss it
+4. Review the filled-in email in Send Email as usual. After you send it through Gmail, the match is marked as applied
+5. After applying on a site or through Outlook, use **Mark as applied**
+
+Few or no matches? Add related titles, because only full title matches count, and try the **Also search on** buttons.
+
 ### Managing Scheduled Emails
 
 - View pending/sent/failed/cancelled scheduled emails on the **Scheduled** page
@@ -493,7 +588,7 @@ Defined in `.env.local.example`; copy to `.env.local` and fill in real values. B
 ### Managing Your Profile
 
 - View email statistics (sent/total), export your data (JSON), clear cache
-- Sign out with confirmation, or delete your account (removes all resume profiles, tagged CV files, and email history)
+- Sign out with confirmation, or delete your account (removes everything stored for it, including scheduled emails, job matches, and the stored Google token)
 
 ### Template skill behavior
 
@@ -505,11 +600,12 @@ Defined in `.env.local.example`; copy to `.env.local` and fill in real values. B
 ## 🔒 Security Features
 
 - **Encrypted refresh tokens at rest** (AES-256-GCM) — the raw refresh token is never stored in plaintext and never sent to the browser
-- **Cron endpoint is bearer-secret protected** — `/api/cron/process-scheduled-emails` rejects any request without the correct `CRON_SECRET`, and refuses everything if the secret isn't configured
+- **Cron endpoints are bearer-secret protected** — `/api/cron/process-scheduled-emails` and `/api/cron/job-matches` reject any request without the correct `CRON_SECRET`, and refuses everything if the secret isn't configured
 - **SSRF-guarded URL fetching** — the job-URL parser checks every DNS-resolved address of a pasted URL against loopback/private/link-local ranges before fetching, guarding against DNS-rebinding
 - **Tracking pixel never reveals ID validity** — the endpoint always returns the same 1×1 GIF whether or not a tracking ID matches anything real, so it can't be used to enumerate valid IDs
+- **External job data is untrusted** — job text is converted to plain text on the server, links must be `http` or `https`, and logs never contain titles, addresses, or tokens
 - **Locked navigation & disabled buttons** for unauthenticated users, with tooltip guidance
-- **Data export & account deletion** — download all your data as JSON before deleting; deletion cascades resume profiles, tagged CV files, and history
+- **Data export & account deletion** — download all your data as JSON before deleting; deletion covers every collection with your data, then checks that nothing is left
 
 ## 🚢 Deployment
 
@@ -519,11 +615,12 @@ The app auto-deploys via Vercel's GitHub integration on every push to `main`. En
 
 ### CI/CD on GitHub
 
-Three workflows under `.github/workflows/`:
+Four workflows under `.github/workflows/`:
 
-- **`ci.yml`** — runs on every push/PR to `main`: install, `next build`, then `tsc --noEmit` (run after the build, since `next build` generates `next-env.d.ts`)
+- **`ci.yml`** — runs on every push/PR to `main`: install, tests, `next build`, then `tsc --noEmit` (run after the build, since `next build` generates `next-env.d.ts`)
 - **`release.yml`** — tag a version (`git tag vX.Y.Z && git push origin vX.Y.Z`) and it auto-creates a GitHub Release with generated notes
 - **`scheduled-email-cron.yml`** — the backup trigger for scheduled sending. The main trigger is a cron-job.org job that calls `/api/cron/process-scheduled-emails` every 5 minutes; see [DEPLOYMENT.md](./DEPLOYMENT.md#scheduled-email-trigger-cron-joborg) for setup. GitHub often delays scheduled runs for hours, and Vercel's Hobby plan caps cron at once/day. Requires a `CRON_SECRET` repository secret matching the env var.
+- **`job-match-cron.yml`** — the backup trigger for daily job matches, with the same secret. cron-job.org is the main trigger here too; see [DEPLOYMENT.md](./DEPLOYMENT.md#daily-job-matches)
 
 ### Other Platforms
 
@@ -536,6 +633,7 @@ Three workflows under `.github/workflows/`:
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Components, data flow, email generation, and scheduling architecture |
 | [API.md](./API.md) | Next.js route methods, inputs, outputs, and error conventions |
 | [docs/devresume-tailored-cv.md](./docs/devresume-tailored-cv.md) | Tailored DevResume CV flow, configuration, and security boundaries |
+| [docs/JOB_MATCHING.md](./docs/JOB_MATCHING.md) | Daily Job Matches: sources and their terms, matching rules, scheduler, and data model |
 | [DATABASE.md](./DATABASE.md) | MongoDB collections, indexes, ownership, and migration guidance |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Vercel, GitHub Actions, environment setup, and rollback guidance |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Local setup and development conventions |
@@ -551,6 +649,7 @@ Three workflows under `.github/workflows/`:
 
 ## 📝 Recent Updates
 
+- ✅ Daily Job Matches — a once-a-day search for jobs that fully match your titles, in Sri Lanka or remote worldwide, with one click to a filled-in application email
 - ✅ Grew to 32 email templates across 5 category tabs, including six role-targeted applications with matched skills
 - ✅ Live-updating Email History — the "Opened" status on each card refreshes automatically (15s polling) with no manual reload
 - ✅ Open tracking made opt-in (now on by default) — an always-on invisible pixel was a spam-filter red flag; it's a toggle on Send Email, defaulting to on since knowing whether a recruiter opened the email is usually worth more than the small deliverability risk
@@ -569,7 +668,7 @@ Three workflows under `.github/workflows/`:
 - ✅ Simplified the resume attachment note to a bold, black, two-line paragraph
 - ✅ Migrated authentication off Firebase to Google OAuth; storage on Azure Cosmos DB for MongoDB
 
-See [GitHub Releases](https://github.com/ChamathDilshanC/Job_Email_Generator---Sender-Gmail-Outlook/releases) for the full version history.
+See [GitHub Releases](https://github.com/ChamathDilshanC/JobMail-Studio/releases) for the full version history.
 
 ## 🤝 Contributing
 
@@ -592,6 +691,7 @@ GNU Lesser General Public License v2.1 (LGPL-2.1) — see [`LICENSE`](./LICENSE)
 - Google for OAuth, Gmail API & Gemini API
 - Microsoft Azure for Cosmos DB
 - Vercel for hosting
+- ITPro.lk, Himalayas, and Jobicy for their public job APIs
 - Shadcn/ui for beautiful components
 
 ---

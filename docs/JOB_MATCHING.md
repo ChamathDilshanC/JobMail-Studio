@@ -1,7 +1,7 @@
-# Daily Job Matches: design
+# Daily Job Matches
 
-**Status:** approved on 15 December 2026. Feature code starts once both prerequisite fixes are live.
-**Evidence date:** 15 December 2026. API behaviour, terms and yields below were checked on that date.
+**Status:** built as described here. Source terms, API behaviour and yields were checked on 15 December 2026.
+**Setup:** see [DEPLOYMENT.md](../DEPLOYMENT.md#daily-job-matches) for the trigger and the source switches.
 
 Each user saves a list of job titles, a search region and a daily time. Once a day, JobMail Studio searches
 permitted job sources, keeps only full title matches the user has not seen before, and shows them on a **Job
@@ -15,15 +15,12 @@ Matches** page. Matches with an application email open the existing Send Email p
 | D2 | ITPro.lk and Himalayas are the base sources, chosen by search region. |
 | D3 | A match is a full title match after normalisation. Seniority must be the same (section 5). |
 | D4 | Account deletion covers every collection and reports failure if anything is left (section 3.3). |
-| D5 | `zod`, `vitest` and `mongodb-memory-server` are approved. The two test packages arrive with the prerequisite fixes. |
-| N1 | Intern.lk: read its official RSS feed only. It ships **switched off** until Intern.lk confirms our use, because its terms also forbid scraping and bulk export. |
+| D5 | `zod` validates input. `vitest` and `mongodb-memory-server` run the tests. |
+| N1 | Intern.lk: read its official RSS feed only. It is **switched off** until Intern.lk confirms our use, because its terms also forbid scraping and bulk export. |
 | N2 | Jobicy is the second global source. Its API terms were checked and fit our use (section 4.4). |
 | N3 | The same title at the same company is one job, even if the cities differ. Every location and link is kept and shown (section 2.1). |
 | N4 | At most 5 countries per user, because Himalayas needs one request per title and country. |
 | N5 | Global means **remote jobs only** in the first version, and the page says so. On-site jobs abroad are on the roadmap. |
-
-**Prerequisites:** the session ownership change and the scheduled email reliability fix merge first. This feature
-then uses the same session check and the same claim pattern.
 
 ## 1. Flow
 
@@ -37,9 +34,8 @@ flowchart TB
     Pick[Pick sources for the region<br/>skip any switched off]
     Cache{Result in<br/>job_cache today?}
     Sources[JobSource adapters<br/>LK and GLOBAL]
-    Norm[Normalise to NormalizedJob]
+    Norm[Normalise to NormalizedJob<br/>extract application email]
     Match[matchJobTitle, region and filters]
-    Enrich[Load details for matches only<br/>extract application email]
     Dedupe[Merge the same job across sites<br/>drop jobs this user has seen]
     Store[(job_matches and job_match_runs)]
     UI[Job Matches page]
@@ -54,7 +50,7 @@ flowchart TB
     Claim --> Pick --> Cache
     Cache -- no --> Sources --> Norm --> Match
     Cache -- yes --> Match
-    Match --> Enrich --> Dedupe --> Store
+    Match --> Dedupe --> Store
     Store --> UI
     Links --- UI
     Store --> Digest
@@ -69,7 +65,8 @@ cluster size, not per request, so there is no RU cost to manage. The goals are s
 queries. TTL and unique indexes and `findAndModify` are all supported.
 
 Names use snake_case to match `email_history` and `scheduled_emails`. Indexes are created through the existing
-`ensureIndexes` pattern. Unique index builds block writes, so they are created while the collections are empty.
+`ensureIndexes` pattern, in `lib/jobs/collections.ts`. They are created on first use, while the collections are
+empty, so there is no migration to run.
 
 ### `job_preferences`: one document per user
 
@@ -85,47 +82,51 @@ Names use snake_case to match `email_history` and `scheduled_emails`. Indexes ar
 | `nextRunAt` | UTC date; `null` when disabled |
 | `lastScheduledRunAt`, `lastManualRunAt` | Daily guard and "Run now" rate limit |
 | `lease` | `{ id, until }` or `null` |
-| `attempts`, `lastError` | Retry state; `lastError` is a short code, not a raw message |
+| `attempts`, `ticks`, `retryAt`, `lastError` | Progress of the current daily run: failed attempts, cron calls used, when to continue, and a short error code |
 | `digestEnabled`, `digestEmail` | Off by default; the address comes from the verified session, never from the request body |
 
 Indexes: unique `{ userId: 1 }`; `{ enabled: 1, nextRunAt: 1 }`.
 
 ### `job_sources`: source switches, editable without a deploy
 
-`_id` (source ID), `enabled`, `linkOutEnabled`, `reason`, `nextRequestAt`, `updatedAt`.
+`_id`, `enabled`, `reason`, `nextRequestAt`, `updatedAt`. The `_id` is a source ID such as `jobicy`, or `link:<site>`
+for a link-out button such as `link:topjobs`.
 
 - The code supplies defaults and creates missing documents. It never overwrites a switch that was changed by hand.
 - The runner reads the switches at the start of every tick, so a change takes effect at the next tick.
-- To stop a source, set `enabled: false` in the database. `DEPLOYMENT.md` will include the exact command.
+- To stop a source, set `enabled: false` in the database. [DEPLOYMENT.md](../DEPLOYMENT.md#switch-a-source-on-or-off)
+  has the exact command.
 - A disabled source is neither called nor read from cache. Runs record it as `skipped`.
 - `nextRequestAt` is claimed atomically, so overlapping runs still respect the gap between requests to one site.
 
 ### `job_cache`: shared source results
 
-`key`, `source`, `status` (`fetching | ready`), `jobs: NormalizedJob[]`, `fetchedAt`, `expireAt`.
+`key`, `source`, `status` (`fetching | ready`), `claimId`, `claimedAt`, `jobs: NormalizedJob[]`, `cursor`, `fetchedAt`,
+`expireAt`.
 
-| Entry | Key | Kept |
-| --- | --- | --- |
-| Search result | hash of source, normalised title, `region`, country (or `worldwide`), source-side filters and UTC date | 36 hours |
-| Whole list or feed | source and UTC date, because the request does not depend on the user | 36 hours |
-| Job details | source and job ID | 14 days |
+The key is a SHA-256 hash of the source, the request, the UTC date and the page number. Entries are kept for 36 hours.
 
-A list with several pages, such as Jobicy, has one entry per page. Loading can then continue in a later tick.
+| Source | The request part of the key |
+| --- | --- |
+| ITPro.lk, Intern.lk, Jobicy | Fixed, because the same list serves every user |
+| Himalayas | Normalised title and country (or worldwide) |
+
+Each page has its own entry, so loading a long list can continue in a later tick.
 
 A user with three countries uses three entries per title. Each entry can then be shared with anyone who picked
 that country, whatever else they picked.
 
-The run that first inserts a key fetches the data. Any other run sees `fetching` and waits for a later tick, so
-each site receives a query once per day. If a fetch fails or is abandoned, its entry is removed and the retry rules
-apply.
+The run that first inserts a key fetches the data. Any other run sees `fetching` and waits briefly, then leaves the
+work for a later tick, so each site receives a query once per day. A failed fetch removes its entry. A fetch that has
+not finished after 60 seconds belongs to a run that stopped, so another run takes it over.
 
 Indexes: unique `{ key: 1 }`; TTL on `{ expireAt: 1 }`.
 
 ### `job_match_runs`: one document per run
 
 `userId`, `runKey` (`2026-12-16` for scheduled runs, `manual:<timestamp>` for manual ones), `trigger`, `region`,
-`countries`, `status` (`running | deferred | success | partial | failed`), `startedAt`, `durationMs`, `expireAt`,
-and `counts` (`fetched`, `matched`, `merged`, `alreadySeen`, `stored`).
+`countries`, `status` (`running | deferred | success | partial | failed`), `startedAt`, `finishedAt`, `durationMs`,
+`errorCode`, `digest` (`sending | sent | failed | reconnect`, only when a digest is due), `expireAt`, and `counts` (`fetched`, `matched`, `merged`, `alreadySeen`, `stored`).
 
 **Per-source statistics** are stored on every run:
 `sources: [{ id, status, requests, cacheHits, fetched, matched, stored, ms, errorCode? }]`, where `status` is
@@ -138,7 +139,7 @@ Indexes: unique `{ userId: 1, runKey: 1 }`; `{ userId: 1, startedAt: -1 }`; TTL 
 | Group | Fields |
 | --- | --- |
 | Identity | `userId`, `runId`, `jobHash`, `urlKeys` |
-| Portals | `sources: [{ id, jobId, url, location, firstSeenAt }]`, one entry for each posting found |
+| Portals | `sources: [{ id, jobId, url, location, closesAt, closedAt, firstSeenAt, checkedAt }]`, one entry for each posting found |
 | Job | `title`, `company`, `jobType`, `postedAt`, `closesAt`, `closedAt`, `salary: { min, max, currency, period } \| null` |
 | Place | `location` (display text), `countries` (ISO-2), `worldwide`, `isRemote`, `region` |
 | Contact | `applyUrl`, `companyWebsite`, `applicationEmail`, `emailSource`, `emailIsPersonal` |
@@ -147,7 +148,8 @@ Indexes: unique `{ userId: 1, runKey: 1 }`; `{ userId: 1, startedAt: -1 }`; TTL 
 | State | `status`, `viewedAt`, `appliedAt`, `appliedVia` (`email` or `site`), `emailHistoryId`, `scheduledEmailId`, `createdAt`, `expireAt` |
 
 Indexes: unique `{ userId: 1, jobHash: 1 }`; `{ userId: 1, createdAt: -1 }`;
-`{ userId: 1, status: 1, createdAt: -1 }`; `{ userId: 1, urlKeys: 1 }`; TTL on `{ expireAt: 1 }`.
+`{ userId: 1, status: 1, createdAt: -1 }`; `{ userId: 1, urlKeys: 1 }`; `{ "sources.id": 1, "sources.checkedAt": 1 }`;
+TTL on `{ expireAt: 1 }`.
 
 ### 2.1 Deduplication across sites
 
@@ -169,13 +171,14 @@ always shows **every** location with its own link (section 7).
 moves forward, so it does not return as new.
 
 **Closed jobs.** A job past `closesAt`, or reported closed by its source, leaves the active list, as the Himalayas
-and Jobicy terms require. If the user already applied, it stays in their list marked "No longer available". Once a
-day, the runner checks saved Jobicy jobs with its batch status endpoint, up to 100 IDs per request.
+and Jobicy terms require. If the user already applied or has an email scheduled, it stays in their list marked "No
+longer available". Once a day, spare time in a tick is used to check saved Jobicy jobs with its batch status endpoint,
+up to 100 IDs per request. A job found on several sites closes only when every posting has closed.
 
 ### Change to existing collections
 
-`scheduled_emails` gets an optional `jobMatchId`, so the existing cron can mark a match applied when a scheduled
-email is actually sent. No migration is needed.
+`scheduled_emails` has an optional `jobMatchId`, so the existing cron marks a match applied when a scheduled email is
+actually sent. If that email is cancelled, deleted or fails, the match is open again. No migration is needed.
 
 ## 3. API
 
@@ -184,15 +187,16 @@ Errors keep the current `{ error: string }` shape.
 
 | Method and path | Request | Response |
 | --- | --- | --- |
-| `GET /api/job-preferences` | none | `{ preferences }`, with defaults if never saved |
+| `GET /api/job-preferences` | none | `{ preferences, saved }`, with defaults and `saved: false` if never saved |
 | `PUT /api/job-preferences` | titles, `region`, `globalScope`, `countries`, filters, `resultLimit`, `enabled`, `runAtLocal`, `timeZone`, `digestEnabled` | `{ preferences }` including `nextRunAt`; `400` if invalid |
-| `GET /api/job-sources` | `?region=` | `{ integrated, linkOuts }`, without sources that are switched off |
-| `GET /api/job-matches` | `?status=&region=&runId=&cursor=&limit=` | `{ matches, nextCursor }` |
+| `GET /api/job-sources` | `?region=` | `{ integrated: [{ id, label, homepage }], linkOuts: [id] }`, without sources that are switched off |
+| `GET /api/job-matches` | `?status=&region=&runId=&cursor=&limit=` | `{ matches, counts, nextCursor }`, with `counts` per status |
 | `GET /api/job-matches/runs` | `?limit=` (up to 30) | `{ runs }` |
 | `PATCH /api/job-matches/[id]` | `{ status, emailHistoryId?, appliedVia? }` | `{ match }`; `404` if not the user's |
-| `POST /api/job-matches/run` | none | `{ run }`; `429` with `Retry-After` within an hour of the last manual run |
+| `POST /api/job-matches/run` | none | `{ run }`; `400` without saved titles; `409` while a search is running; `429` with `Retry-After` within an hour of the last manual run |
 | `GET` or `POST /api/cron/job-matches` | `Authorization: Bearer <CRON_SECRET>` | `{ claimed, succeeded, failed, deferred }` |
-| `DELETE /api/account` | none | `{ success, deleted }` |
+| `GET /api/account/export` | none | `{ jobPreferences, jobMatches, jobMatchRuns }` |
+| `DELETE /api/account` | none | `{ success, deleted }`; `500` with `{ success: false, remaining, error }` if anything is left |
 
 ### 3.1 Example
 
@@ -217,16 +221,16 @@ The response repeats these values and adds `"nextRunAt": "2026-12-16T02:30:00.00
 ### 3.2 Linking to History
 
 Before setting `emailHistoryId`, the server checks that the history record belongs to the same user.
-`saveEmailToHistory()` currently returns a boolean; it will return the new record's ID so the page can link it.
+`saveEmailToHistory()` returns the new record's ID, so the page can link it.
 
 ### 3.3 Export and deletion
 
-Export will include preferences, matches and runs.
+The data export on the Profile page includes preferences, matches and runs. It leaves out internal fields and the full
+job descriptions.
 
-Today's **Delete Account** flow does not cover every collection and does not check the result.
-`DELETE /api/account` replaces it with one authenticated server route that clears:
+**Delete Account** uses one authenticated server route, `DELETE /api/account`, which clears:
 
-| Existing | New |
+| General | Job matches |
 | --- | --- |
 | `resumes`, `resume_cv_files`, `cover_letters`, `email_history`, `scheduled_emails`, `devresume_connections`, `google_auth_tokens` | `job_preferences`, `job_matches`, `job_match_runs` |
 
@@ -238,9 +242,10 @@ Today's **Delete Account** flow does not cover every collection and does not che
    `{ success: false, remaining: [...] }`, keep the user signed in, and show a retry message.
 4. Only when nothing is left, clear the session cookie and browser data, then confirm.
 
-A run in progress checks that its lease still exists before writing, so it stops once the account is deleted.
+A run in progress checks its lease before writing, and checks once more afterwards, so it leaves nothing behind when
+the account is deleted meanwhile.
 
-All user collections are listed in one shared module, used by both the route and its test. `devresume_connections`
+All user collections are listed in `lib/account.ts`, used by both the route and its test. `devresume_connections`
 identifies the owner by `jobmailUserId`, not `userId`, so the list records the owner field for each collection.
 
 ## 4. Job sources
@@ -304,10 +309,10 @@ I requested real listings from the open APIs and looked for application emails i
 
 | Source | Requests | Conditions built in |
 | --- | --- | --- |
-| ITPro.lk | One list per day (100 newest jobs in 2 pages), then one detail request per new job | At least 10 seconds between requests; visible source link |
-| Intern.lk | One feed request per day. Never job pages or undocumented endpoints | Links to the Intern.lk page; visible source link |
-| Himalayas | One search per title and country per day | Every Apply action uses its `applicationLink`; visible credit; no passing to third parties; expired jobs removed |
-| Jobicy | One list per day, read in pages of 100 until it reaches jobs already seen, at most 10 pages. One status check per 100 saved jobs | Clear credit with a direct link; every Apply action goes to the job URL in the feed; closed jobs leave the active list; no calls in minute 00 of an hour |
+| ITPro.lk | One request per day for the 100 newest jobs. The list already includes descriptions, companies and websites | At least 10 seconds between requests; visible source link |
+| Intern.lk | One feed request per day, when switched on. Never job pages or undocumented endpoints | Links to the Intern.lk page; visible source link |
+| Himalayas | One search per title and country per day, 20 jobs per page. A second page only if the first reaches back less than 7 days | Every Apply action uses its `applicationLink`; visible credit; no passing to third parties; expired jobs removed |
+| Jobicy | One list per day, read in pages of 100 until it reaches jobs older than 30 hours, at most 10 pages. One status check per 100 saved jobs | Clear credit with a direct link; every Apply action goes to the job URL in the feed; closed jobs leave the active list; no calls in minute 00 of an hour |
 
 **Jobicy terms, checked on 15 December 2026.** Section 4.7 of its terms says the API rules take priority over its
 general copyright clauses for data from the API.
@@ -329,14 +334,14 @@ neither.
 
 **Whole lists are better than title searches where a source allows them.** All users share one ITPro.lk list, so
 its traffic does not grow with the number of titles. The same matcher then runs on every source. ITPro.lk lists
-about 9 new jobs a day. Spare time in each tick loads their details in advance, so a user's run rarely has to wait
-for the 10-second gap.
+about 9 new jobs a day, so the 100 newest cover about 11 days.
 
-Every request sends `User-Agent: JobMailStudio/1.0 (+https://www.jobemail.me)` and times out after 6 seconds.
+Every request sends `User-Agent: JobMailStudio/1.0 (+https://www.jobemail.me)` and times out after 6 seconds. After
+an error, the source is left alone for 60 seconds, or for as long as its `Retry-After` header asks.
 
 Both cron-job.org jobs can still run every 5 minutes, because the adapter itself avoids minute 00 for Jobicy.
 
-ITPro.lk publishes no explicit reuse licence. The project owner will email them, and Intern.lk, before launch.
+ITPro.lk publishes no explicit reuse licence, so the project owner is contacting them, and Intern.lk, directly.
 
 ### 4.5 Link-out sites
 
@@ -352,7 +357,8 @@ ITPro.lk publishes no explicit reuse licence. The project owner will email them,
 | TopJobs.lk | LK | Home page | No, its search form does not support a link |
 | Rooster.jobs, Jobster.lk | LK | Home page | No search address confirmed |
 
-Each button will be checked in a browser during implementation.
+The addresses are built in `lib/jobs/linkOuts.ts` and covered by tests. Check the buttons by hand when a site changes
+its search page. Do not check them with a script, because most of these sites forbid automated access.
 
 ### 4.6 Adapter contract
 
@@ -360,16 +366,27 @@ Each button will be checked in a browser during implementation.
 interface JobSource {
   id: JobSourceId;
   label: string;
+  homepage: string;
   region: 'LK' | 'GLOBAL';
-  mode: 'list' | 'search'; // one shared list per day, or one request per title and country
   enabledByDefault: boolean;
   allowsEmailApply: boolean;
   minRequestGapMs: number;
-  supports(query: JobQuery): boolean;
-  fetch(query: JobQuery, signal: AbortSignal): Promise<NormalizedJob[]>;
-  enrich?(job: NormalizedJob, signal: AbortSignal): Promise<NormalizedJob>;
+  avoidsMinuteZero?: boolean;
+  /** The lists or searches this source needs for a user's search. */
+  plan(search: JobSearch): SourceRequest[];
+}
+
+interface SourceRequest {
+  key: string; // everything that changes the result, for the cache
+  maxPages: number;
+  maxAgeMs?: number; // stop paging once a page reaches jobs this old
+  fetchPage(cursor: string | null, signal: AbortSignal): Promise<SourcePage>;
 }
 ```
+
+An adapter only describes its requests and converts the answers. Caching, request gaps, timeouts, paging and
+statistics live in `lib/jobs/collect.ts`, so every source follows the same rules. To add a source, write an adapter in
+`lib/jobs/sources/`, add it to `JOB_SOURCES`, and record its terms in this document.
 
 `allowsEmailApply` is `true` only for ITPro.lk. When one job appears on several sites, **Send application** appears
 only if the address came from a source that allows it. Link-out sites are plain data with no adapter.
@@ -410,11 +427,12 @@ A title that merely contains the wanted title does not match.
 
 Every row is a test case.
 
-I compared rules on 653 live listings using 14 common titles. Case, punctuation, Sr/Jr and plural handling alone
-found **19** matches. The rules above found **28**. The nine extra titles were all the same role written differently.
+On 653 live listings and 14 common titles, handling only case, punctuation, Sr/Jr and plurals found **19** matches. The
+rules above found **28**, and the nine extra titles were all the same role written differently. A second check on 440
+listings and 18 titles found 19 matches, all correct.
 
 **Expected volume is low.** ITPro.lk gave 13 matches for all 14 titles across about 11 days. Many users will see
-zero to three new jobs on a typical day, not 10 to 20. The page must explain this and suggest adding titles.
+zero to three new jobs on a typical day, not 10 to 20. The page explains this and suggests adding titles.
 
 ### Email extraction
 
@@ -437,44 +455,40 @@ and the longest was **26 hours**. A user choosing 08:00 could get results that e
 cron-job.org is therefore the main trigger. It is free, can run every minute, supports custom headers and sends
 failure alerts. GitHub Actions stays as a backup.
 
-**Setup, after the feature is live.** `DEPLOYMENT.md` will hold the final version:
-
-1. In the cron-job.org account used for scheduled emails, choose **Create cronjob**.
-2. URL: `https://www.jobemail.me/api/cron/job-matches`. Keep the `www`, because the bare domain redirects.
-3. Schedule: every 5 minutes.
-4. Add the request header `Authorization` with the value `Bearer <CRON_SECRET>`.
-5. Turn on failure notifications, save, and start a test run. Expect `200` and a JSON summary.
+[DEPLOYMENT.md](../DEPLOYMENT.md#daily-job-matches) has the setup steps.
 
 ### 6.2 Claiming and processing
 
 1. Check `CRON_SECRET`. If it is missing from the environment, refuse every request, as today.
-2. Claim one user with `findOneAndUpdate`: enabled, `nextRunAt <= now`, and no live lease. Set a 2-minute lease.
+2. Claim one user with `findOneAndUpdate`: enabled, `nextRunAt <= now`, not waiting for a retry, and no live lease. Set
+   a 2-minute lease. Users who have used the fewest ticks go first, so one long search cannot hold up everyone else.
 3. Insert the run document. The unique `{ userId, runKey }` index is the second guard against two runs in one day.
 4. Run the pipeline. Writing matches is an upsert, so repeating a step is harmless. Check the lease before writing.
-5. Set the next `nextRunAt` and clear the lease, only if the lease ID is still ours.
-6. Repeat until no user is due, 25 users are done, or 15 seconds have passed.
-7. Use any time left to load ITPro.lk details in advance.
+5. Set the next `nextRunAt` and clear the lease, only if the lease ID is still ours. Then send the digest, if wanted.
+6. Repeat until no user is due, 25 users are done, or 14 seconds have passed.
+7. Use any time left to check which saved Jobicy jobs have closed.
 
 If both triggers call at once, each user is claimed by only one of them, and the other finds nothing to do.
 
-The route stops by 20 seconds, inside the 30-second trigger limit. `maxDuration` stays at 60, as in the current
-cron route. Each source request times out after 6 seconds.
+No request starts after 14 seconds, and each one times out after 6, so a tick fits inside cron-job.org's 30-second
+limit. `maxDuration` is 60, as in the scheduled email route.
 
 **When time runs out mid-user,** the lease is released and the run is `deferred`, without using a retry. Finished
-queries are already cached, so the next tick continues quickly. "Run now" uses the same code with a 50-second budget.
+queries are already cached, so the next tick continues quickly. After 36 ticks a run stores what it has. "Run now"
+uses the same code with a 50-second budget and never defers.
 
 ### 6.3 Failure and retry
 
 - One source fails: save the others' results and mark the run `partial`.
 - All sources fail: retry after 10, then 30 minutes. After the third failure, mark it `failed` and wait for tomorrow.
-- HTTP 429: respect `Retry-After` and skip that source for the rest of the tick.
+- HTTP 429 or 503: respect `Retry-After` and skip that source until then.
 - Server crash: the lease expires and the next tick takes over.
 - Trigger outage: run once when it returns. Missed days are not replayed.
 
 ### 6.4 Time zones and DST
 
 `computeNextRunAt({ runAtLocal, timeZone, now, lastScheduledRunAt })` is a pure function. It uses
-`@internationalized/date`, which is already installed. I checked its behaviour for these cases:
+`@internationalized/date`, which is already installed. Tests cover these cases:
 
 | Case | Result |
 | --- | --- |
@@ -487,8 +501,8 @@ queries are already cached, so the next tick continues quickly. "Run now" uses t
 
 | Source | Requests per day |
 | --- | --- |
-| ITPro.lk | 2 list pages and about 9 job details, for any number of users |
-| Intern.lk | 1 |
+| ITPro.lk | 1, for any number of users |
+| Intern.lk | 1 when switched on |
 | Jobicy | About 4 to 10 list pages, plus 1 status check per 100 saved jobs |
 | Himalayas | Distinct title and country pairs. 60 titles in 3 countries need about 180, against 10,000 allowed with a free key |
 
@@ -497,8 +511,8 @@ be added later without changing the data model.
 
 ## 7. UI and Send Email integration
 
-A **Job Matches** item is added to the sidebar after Send Email, at `/job-matches`. This touches `PageType`,
-`PAGE_ROUTES`, `middleware.ts`, `Dashboard.tsx` and `app-sidebar.tsx`. It uses existing cards, toasts and motion presets.
+The **Job Matches** page is in the sidebar after Send Email, at `/job-matches`. The page is `app/pages/JobMatches.tsx`,
+and its parts are in `app/components/jobs/`.
 
 | State | Content |
 | --- | --- |
@@ -583,7 +597,6 @@ user's own address. If the Google connection has expired, the run still succeeds
 | Intern.lk feed moves faster than one read a day | It held about 1.5 days of jobs. Run statistics will show if the margin gets too small |
 | Wrong email extracted | Strict context rules, and the user reviews the recipient before sending |
 | Fraudulent postings | Show the source and flag free-mail addresses |
-| Conflict with current Send Email work | Merge `feat/support-contact-links-toggle` first, because it also changes `SendEmail.tsx` |
 
 **Trade-offs:** results cached by UTC date can miss a job posted later that day, which appears the next day. Offsetting
 this would cost more API calls. Word-order tolerance is limited to seniority words to avoid false matches.
@@ -598,43 +611,29 @@ this would cost more API calls. Word-order tolerance is limited to seniority wor
 | Switches | A disabled source is not called or read from cache and is recorded as `skipped`; a hand-edited switch is never overwritten |
 | Cross-site deduplication | The same job on two sites gives one match listing both; a later sighting adds a portal without resetting the status; every location and link is kept and returned by the API |
 | Email rules | Addresses are never offered from sources that do not allow email applications |
-| Adapters | Recorded, trimmed fixtures; timeouts, `429`, bad data and the gap between requests |
+| Adapters | Trimmed fixtures in each source's format; timeouts, `429`, bad data and the gap between requests |
 | Run statistics | Every source has an entry in every run, including failed and skipped ones |
 | Cron | Two triggers at once, expired leases, deferral, retries, and one scheduled run per day |
 | Limits | 10, 15 and 20 are enforced on the server, and partial matches never fill empty places |
 | **Account deletion** | Creates data in every collection for two users, deletes one, and confirms nothing of theirs is left and the other is untouched. A forced failure must be reported. The test also fails if code uses a collection missing from the shared list |
 | Link-outs | Correct addresses for each region, with special characters encoded; home-page-only sites use the "Open" label |
 | Closed jobs | Closed and expired jobs leave the active list; applied ones stay, marked as unavailable |
-| Jobicy paging | Stops at jobs already seen, continues in a later tick, respects the page limit and avoids minute 00 |
+| Jobicy paging | Stops at old jobs, continues in a later tick, respects the page limit and avoids minute 00 |
+| Digest | Sent once, only to the user's own address, only when there are new matches; an expired Google connection does not fail the run |
 
 Tests never call live APIs. Database tests use `mongodb-memory-server`, so atomic claims and unique indexes are
 tested against a real MongoDB engine.
 
-## 10. Implementation plan
+## 10. Rollout
 
-Rebase `feat/daily-job-matches` after the prerequisites merge. Each step is one commit with its tests.
+1. Merge. Indexes and source switches are created on first use, and no new environment variable is required.
+2. Create the cron-job.org job ([DEPLOYMENT.md](../DEPLOYMENT.md#daily-job-matches)).
+3. Use it with one account for a few days and check the run statistics, then announce it.
 
-1. `feat: add job title normalisation and matching`
-2. `feat: add application email extraction and cross-site dedupe`
-3. `feat: add timezone-safe next run calculation`
-4. `feat: add job match collections, indexes and validation`
-5. `feat: add job source registry, switches and region rules`
-6. `feat: add ITPro.lk and Intern.lk job sources`
-7. `feat: add Himalayas and Jobicy job sources`
-8. `feat: add shared job cache and match runner`
-9. `feat: add job match cron route`
-10. `feat: add job preference, source and match API routes`
-11. `feat: add job matches page with search region and link-outs`
-12. `feat: prefill Send Email from a job match`, including applied status for scheduled sends
-13. `feat: add optional daily match digest`
-14. `fix: delete and export all account data on the server`
-15. `chore: add job match cron workflow`
-16. `docs: document daily job matches` across the README and guides, plus the old clone URL
+Nothing runs for a user until they turn on the daily search or press **Run now**. To stop the daily searches, pause
+both triggers. To stop one site, use its switch.
 
-**Before the pull request:** lint, type-check, tests and `next build` pass.
-
-**Rollout:** merge after the owner confirms, create the cron-job.org job, run it for one account for a few days,
-then announce it. Nothing runs for a user until they turn it on. To stop everything, pause both triggers.
+**Later:** looser title matching, more sources and on-site jobs abroad are on the [roadmap](../ROADMAP.md).
 
 ## References
 

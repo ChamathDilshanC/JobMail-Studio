@@ -13,9 +13,17 @@ This is a planning document, not a promise of delivery dates. Priorities may cha
 
 - Add export/import of template-specific skill preferences across devices.
 - Add richer template search, tags, and saved template filters.
-- Add on-site jobs abroad to Daily Job Matches. The first version covers remote jobs only for the Global region, so this needs a source with suitable terms and structured locations.
 - Support more outbound providers and transactional delivery options beyond Gmail and Outlook.
-- Add user-configurable retention controls for email history, tracking data, CV files, and generated cover letters.
+- Add user-configurable retention controls for email history, job matches, tracking data, CV files, and generated cover letters.
+
+## Daily Job Matches follow-ups
+
+The first version is done; see [docs/JOB_MATCHING.md](./docs/JOB_MATCHING.md). Possible next steps:
+
+- Add on-site jobs abroad. The Global region covers remote jobs only, so this needs a source with suitable terms and structured locations.
+- Offer looser title matching as a choice, using the stored match score and matcher version.
+- Add more sources where terms allow it, such as company boards on Greenhouse and Lever from a curated list.
+- Switch on Intern.lk after the site confirms our use.
 
 ## Quality and operations
 

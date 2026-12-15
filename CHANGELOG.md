@@ -4,6 +4,14 @@ This file records notable project changes. Releases are also published through G
 
 ## Unreleased
 
+- Added **Daily Job Matches**: up to 10 job titles, a Sri Lanka or Global (remote only) search region, filters, and one search a day at the user's local time, with **Run now** once an hour.
+  - Jobs come from ITPro.lk, Himalayas, and Jobicy. Intern.lk is built in but switched off. Other sites are offered as links only.
+  - The same job from several sites is shown once, with every location and link, and never returns as new.
+  - **Send application** opens Send Email filled in. The match is marked applied after a Gmail send, immediate or scheduled, and links to Email History.
+  - Optional daily email with new matches, off by default.
+- Account deletion now runs on the server, covers every collection with user data, and reports anything that is left. The data export includes job matches.
+- Added a backup GitHub Actions trigger for job matches. The main trigger is a second cron-job.org job; see DEPLOYMENT.md.
+- Corrected the repository address in the setup instructions.
 - Scheduled emails are claimed atomically, so overlapping cron calls cannot send one twice. Interrupted sends are reported instead of repeated.
 - Documented cron-job.org as the main scheduled-email trigger, with GitHub Actions as backup.
 - Enforced session ownership on token refresh and on email, scheduling, cover-letter, and AI-generation routes. Existing users need to sign in once after this release.

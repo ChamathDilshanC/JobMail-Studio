@@ -16,12 +16,35 @@
 - A user must have completed the Google auth-code flow so a refresh token is stored.
 - GitHub scheduled workflows can be hours late. If emails are late, confirm the cron-job.org job is enabled.
 
+## Daily job matches do not arrive
+
+- Confirm **Search every day** is on and the page shows the expected next search time and time zone.
+- Check the cron-job.org execution history for `/api/cron/job-matches`. `401` means the header or secret is wrong.
+- A search starts up to five minutes after the chosen time. When a site is slow, it continues at the next calls.
+- If every site failed, the search is tried again after 10 and 30 minutes, then the next day.
+
+## Job matches are empty or fewer than expected
+
+- Zero to three new jobs a day is normal. Only full title matches at the same level count, so add related titles.
+- Jobs already shown never return as new, even after they are dismissed.
+- Check the filters. A city or district hides on-site jobs elsewhere, and a job type hides jobs of other types.
+- Look at the latest document in `job_match_runs`. `sources` shows what each site returned, and `skipped` means its switch is off.
+
+## The daily match email does not arrive
+
+- It is sent only after a daily search with new matches, not after **Run now**.
+- If the page asks you to reconnect Google, sign out and sign in again.
+
 ## Resume data is missing
 
 - Check that the correct Google user is signed in.
 - Confirm the selected `profileId` and default-profile state.
 - Check `MONGODB_URI` and database connectivity.
 - Use the Profile export before deleting or clearing data.
+
+## Account deletion reports an error
+
+Some data could not be deleted, and you are still signed in. Try again. If it keeps failing, the response of `DELETE /api/account` names the collections in `remaining`.
 
 ## AI parsing or generation is unavailable
 

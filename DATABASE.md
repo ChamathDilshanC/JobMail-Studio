@@ -41,7 +41,7 @@ Indexes created by the route:
 
 ### `scheduled_emails`
 
-Stores pending, sending, sent, failed, or cancelled scheduled messages, including `userId`, `scheduledFor`, message body, attachments, tracking metadata, and status. `claimId`, `claimedAt`, and `sendStartedAt` record which cron call is sending a message and how far it got.
+Stores pending, sending, sent, failed, or cancelled scheduled messages, including `userId`, `scheduledFor`, message body, attachments, tracking metadata, and status. `claimId`, `claimedAt`, and `sendStartedAt` record which cron call is sending a message and how far it got. `jobMatchId` is set when the email answers a job match.
 
 Indexes:
 
@@ -58,9 +58,47 @@ Stores the one-to-one link between a JobMail Studio user and a DevResume account
 
 Stores saved generated or edited cover letters by user/profile, company, position, content, optional job description, name, template, and timestamps.
 
+### `job_preferences`
+
+Stores one document per user: job titles, region, filters, result limit, daily time, time zone, and the digest choice. `nextRunAt` (UTC), `lease`, `attempts`, `ticks`, and `retryAt` belong to the scheduler.
+
+```text
+{ userId: 1 } unique
+{ enabled: 1, nextRunAt: 1 }
+```
+
+### `job_matches`
+
+Stores one document per user and job, with every posting found in `sources`, the matched title, the status (`new`, `viewed`, `applied`, or `dismissed`), and links to `email_history` and `scheduled_emails`. Documents expire 90 days after the job was last seen.
+
+```text
+{ userId: 1, jobHash: 1 } unique
+{ userId: 1, createdAt: -1 }
+{ userId: 1, status: 1, createdAt: -1 }
+{ userId: 1, urlKeys: 1 }
+{ sources.id: 1, sources.checkedAt: 1 }
+{ expireAt: 1 } TTL
+```
+
+### `job_match_runs`
+
+Stores the result and the statistics per source of each search. Documents expire after 30 days.
+
+```text
+{ userId: 1, runKey: 1 } unique
+{ userId: 1, startedAt: -1 }
+{ expireAt: 1 } TTL
+```
+
+### `job_cache` and `job_sources`
+
+Shared by all users, without user data. `job_cache` keeps each source result for 36 hours, with a unique index on `key` and a TTL index on `expireAt`. `job_sources` holds one on/off switch per source or link-out button; see [DEPLOYMENT.md](./DEPLOYMENT.md#switch-a-source-on-or-off).
+
+`lib/jobs/collections.ts` creates the job match collections and indexes on first use. See [docs/JOB_MATCHING.md](./docs/JOB_MATCHING.md#2-data-model) for every field.
+
 ## Ownership and deletion
 
-Application queries should include `userId` in filters. Resume, CV, scheduled-email, cover-letter, and email-history queries use ownership filters, with the user ID taken from the verified session or Google identity. Resume profile deletion removes its tagged CV file. Account deletion removes all resume profiles, CV files, and email history for that user.
+Application queries should include `userId` in filters. Resume, CV, scheduled-email, cover-letter, and email-history queries use ownership filters, with the user ID taken from the verified session or Google identity. Resume profile deletion removes its tagged CV file. Account deletion (`DELETE /api/account`) removes the user's documents from every collection listed in `lib/account.ts`, then counts what is left and reports any collection that still has data. Add each new collection with user data to that list; a test fails if one is missing.
 
 ## Backups and migrations
 
