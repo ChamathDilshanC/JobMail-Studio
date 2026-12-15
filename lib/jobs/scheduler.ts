@@ -28,6 +28,8 @@ export interface JobRunOptions {
   sources?: JobSource[];
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Emails the results of a daily run to users who asked for it. */
+  sendDigest?: (db: Db, user: JobPreferencesDoc, runKey: string) => Promise<void>;
 }
 
 async function createContext(
@@ -117,6 +119,9 @@ const failRun = (context: RunContext, userId: string, runKey: string) =>
     { $set: { status: 'failed', errorCode: 'internal_error', finishedAt: new Date(context.now()) } }
   );
 
+const logDigestError = (error: unknown) =>
+  console.error('Job match digest failed:', error instanceof Error ? error.name : 'unknown');
+
 export interface TickResult {
   claimed: number;
   succeeded: number;
@@ -169,6 +174,8 @@ export async function runDueUsers(db: Db, options: JobRunOptions = {}): Promise<
       } else if (outcome.status !== 'lease_lost') {
         await completeDay(context, user, leaseId, null);
         result.succeeded++;
+        // After the run is complete, so a slow email cannot repeat it.
+        if (user.digestEnabled) await options.sendDigest?.(db, user, runKey).catch(logDigestError);
       }
     } catch (error) {
       // The message may hold job data, so only its type is logged.

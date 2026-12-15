@@ -358,6 +358,16 @@ export default function JobMatches({
         </div>
       )}
 
+      {run?.digest === 'reconnect' && (
+        <div className={cn('rounded-2xl border p-5 text-sm', NOTICE_STYLE.warning)}>
+          <p className="font-semibold">Your email summary could not be sent</p>
+          <p className="mt-0.5">
+            Your matches are saved below. Sign out and sign in with Google again to allow sending
+            in the background.
+          </p>
+        </div>
+      )}
+
       {saved && (
         <section aria-label="Your matches" className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">

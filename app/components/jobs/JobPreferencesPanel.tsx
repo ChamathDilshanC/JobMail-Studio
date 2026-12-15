@@ -429,6 +429,20 @@ export function JobPreferencesPanel({
             </p>
           </div>
         </div>
+        <div className="flex items-start gap-3 sm:col-span-3">
+          <Switch
+            id="job-digest"
+            checked={form.digestEnabled}
+            onCheckedChange={digestEnabled => change({ digestEnabled })}
+          />
+          <div>
+            <Label htmlFor="job-digest">Email me new matches</Label>
+            <p className="text-xs text-muted-foreground">
+              Sent from your Gmail to yourself at {preferences.digestEmail}, only on days with new
+              matches.
+            </p>
+          </div>
+        </div>
       </fieldset>
 
       {error && (
