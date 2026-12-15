@@ -2,6 +2,7 @@ import type { ElementType } from 'react';
 
 export type PageType =
   | 'send-email'
+  | 'job-matches'
   | 'cover-letter'
   | 'templates'
   | 'resume'

@@ -14,6 +14,7 @@ import {
   Home,
   LogOut,
   Mail,
+  Radar,
   ScrollText,
   Settings,
 } from "lucide-react";
@@ -39,6 +40,7 @@ export function AppSidebar({
 
   const navItems = [
     { id: "send-email" as PageType, title: "Send Email", icon: Home },
+    { id: "job-matches" as PageType, title: "Job Matches", icon: Radar, locked: !isAuthenticated },
     { id: "resume" as PageType, title: "Your Information", icon: FileText, locked: !isAuthenticated },
     { id: "templates" as PageType, title: "Email Templates", icon: Mail },
     { id: "cover-letter" as PageType, title: "Cover Letter", icon: ScrollText, locked: !isAuthenticated },

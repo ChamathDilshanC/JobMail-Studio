@@ -11,6 +11,7 @@ import DocsPage from '../pages/DocsPage';
 import EmailTemplates from '../pages/EmailTemplates';
 import GuidePage from '../pages/GuidePage';
 import History from '../pages/History';
+import JobMatches from '../pages/JobMatches';
 import Profile from '../pages/Profile';
 import ResumeBuilder from '../pages/ResumeBuilder';
 import Scheduled from '../pages/Scheduled';
@@ -58,6 +59,8 @@ export function Dashboard() {
     switch (activePage) {
       case 'send-email':
         return <SendEmail onNavigate={navigateToPage} />;
+      case 'job-matches':
+        return <JobMatches />;
       case 'templates':
         return <EmailTemplates />;
       case 'cover-letter':
