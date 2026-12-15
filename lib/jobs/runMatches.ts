@@ -186,14 +186,15 @@ export async function runMatches(context: RunContext, request: RunRequest): Prom
         update: { $set: { ...updateSeenMatch(existing, group, emailSources, now), expireAt } },
       },
     })),
-    ...fresh.map(group => ({
+    ...fresh.map((group, index) => ({
       updateOne: {
         filter: { userId, jobHash: group.hash },
         update: {
           $setOnInsert: {
             ...toNewMatch(group, preferences, emailSources, now),
             runId: run._id,
-            createdAt: now,
+            // One millisecond apart, so the list keeps the newest posting first.
+            createdAt: new Date(now.getTime() - index),
             expireAt,
           },
         },

@@ -78,12 +78,12 @@ export const preferencesSchema = z
 
 export type PreferencesInput = z.input<typeof preferencesSchema>;
 
-const objectId = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid ID.');
+export const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid ID.');
 
 export const matchUpdateSchema = z
   .object({
     status: z.enum(MATCH_STATUSES),
-    emailHistoryId: objectId.optional(),
+    emailHistoryId: objectIdSchema.optional(),
     appliedVia: z.enum(['email', 'site']).optional(),
   })
   .strict()
@@ -95,12 +95,16 @@ export const matchUpdateSchema = z
 export const matchListSchema = z.object({
   status: z.enum(MATCH_STATUSES).optional(),
   region: z.enum(['LK', 'GLOBAL']).optional(),
-  runId: objectId.optional(),
+  runId: objectIdSchema.optional(),
   cursor: z
     .string()
     .regex(/^\d{1,15}_[a-f0-9]{24}$/i, 'Invalid cursor.')
     .optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const runListSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(30).default(10),
 });
 
 export const firstIssue = (error: z.ZodError): string =>
