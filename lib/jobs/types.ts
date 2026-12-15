@@ -83,6 +83,8 @@ export interface JobPreferencesDoc extends JobSearch {
   /** Failed attempts, and ticks used, for the current daily run. */
   attempts: number;
   ticks: number;
+  /** Set while a run waits to continue or to be tried again. */
+  retryAt: Date | null;
   lastError: string | null;
   digestEnabled: boolean;
   digestEmail: string;

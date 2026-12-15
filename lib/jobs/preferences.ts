@@ -29,6 +29,7 @@ export function defaultPreferences(
     lease: null,
     attempts: 0,
     ticks: 0,
+    retryAt: null,
     lastError: null,
     digestEnabled: false,
     digestEmail: user.email,
@@ -76,6 +77,7 @@ export async function savePreferences(
     digestEmail: user.email,
     attempts: 0,
     ticks: 0,
+    retryAt: null,
     lastError: null,
     updatedAt: now,
   };
@@ -106,6 +108,7 @@ export function toPreferencesResponse(doc: JobPreferencesDoc) {
     nextRunAt: doc.nextRunAt?.toISOString() ?? null,
     lastManualRunAt: doc.lastManualRunAt?.toISOString() ?? null,
     lastError: doc.lastError,
+    retryAt: doc.lastError ? (doc.retryAt?.toISOString() ?? null) : null,
   };
 }
 
