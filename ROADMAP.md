@@ -13,6 +13,7 @@ This is a planning document, not a promise of delivery dates. Priorities may cha
 
 - Add export/import of template-specific skill preferences across devices.
 - Add richer template search, tags, and saved template filters.
+- Add on-site jobs abroad to Daily Job Matches. The first version covers remote jobs only for the Global region, so this needs a source with suitable terms and structured locations.
 - Support more outbound providers and transactional delivery options beyond Gmail and Outlook.
 - Add user-configurable retention controls for email history, tracking data, CV files, and generated cover letters.
 

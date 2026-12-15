@@ -1,6 +1,6 @@
 # Daily Job Matches: design
 
-**Status:** revision 2, awaiting approval. No feature code has been written.
+**Status:** approved on 15 December 2026. Feature code starts once both prerequisite fixes are live.
 **Evidence date:** 15 December 2026. API behaviour, terms and yields below were checked on that date.
 
 Each user saves a list of job titles, a search region and a daily time. Once a day, JobMail Studio searches
@@ -9,8 +9,6 @@ Matches** page. Matches with an application email open the existing Send Email p
 
 ## Decisions
 
-**Agreed**
-
 | # | Decision |
 | --- | --- |
 | D1 | cron-job.org calls the job every 5 minutes. GitHub Actions stays as a backup. Claims make double triggers harmless. |
@@ -18,15 +16,11 @@ Matches** page. Matches with an application email open the existing Send Email p
 | D3 | A match is a full title match after normalisation. Seniority must be the same (section 5). |
 | D4 | Account deletion covers every collection and reports failure if anything is left (section 3.3). |
 | D5 | `zod`, `vitest` and `mongodb-memory-server` are approved. The two test packages arrive with the prerequisite fixes. |
-
-**New in this revision, to approve**
-
-| # | Decision | Recommendation |
-| --- | --- | --- |
-| N1 | Intern.lk | Read its official RSS feed only. Ship it **switched off** until Intern.lk confirms our use, because its terms also forbid scraping and bulk export. |
-| N2 | Jobicy | Add it as a second global source. Its conditions are simple: credit it and link to its job page. |
-| N3 | Same job on several sites | Treat the same title at the same company as one job, even if the cities differ (section 2.1). |
-| N4 | Countries per user | At most 5, because Himalayas needs one request per title and country. |
+| N1 | Intern.lk: read its official RSS feed only. It ships **switched off** until Intern.lk confirms our use, because its terms also forbid scraping and bulk export. |
+| N2 | Jobicy is the second global source. Its API terms were checked and fit our use (section 4.4). |
+| N3 | The same title at the same company is one job, even if the cities differ. Every location and link is kept and shown (section 2.1). |
+| N4 | At most 5 countries per user, because Himalayas needs one request per title and country. |
+| N5 | Global means **remote jobs only** in the first version, and the page says so. On-site jobs abroad are on the roadmap. |
 
 **Prerequisites:** the session ownership change and the scheduled email reliability fix merge first. This feature
 then uses the same session check and the same claim pattern.
@@ -116,6 +110,8 @@ Indexes: unique `{ userId: 1 }`; `{ enabled: 1, nextRunAt: 1 }`.
 | Whole list or feed | source and UTC date, because the request does not depend on the user | 36 hours |
 | Job details | source and job ID | 14 days |
 
+A list with several pages, such as Jobicy, has one entry per page. Loading can then continue in a later tick.
+
 A user with three countries uses three entries per title. Each entry can then be shared with anyone who picked
 that country, whatever else they picked.
 
@@ -133,7 +129,7 @@ and `counts` (`fetched`, `matched`, `merged`, `alreadySeen`, `stored`).
 
 **Per-source statistics** are stored on every run:
 `sources: [{ id, status, requests, cacheHits, fetched, matched, stored, ms, errorCode? }]`, where `status` is
-`ok`, `cached`, `failed` or `skipped`.
+`ok`, `cached`, `failed` or `skipped`. `truncated` is added when a page limit cut a list short.
 
 Indexes: unique `{ userId: 1, runKey: 1 }`; `{ userId: 1, startedAt: -1 }`; TTL after 30 days.
 
@@ -143,7 +139,7 @@ Indexes: unique `{ userId: 1, runKey: 1 }`; `{ userId: 1, startedAt: -1 }`; TTL 
 | --- | --- |
 | Identity | `userId`, `runId`, `jobHash`, `urlKeys` |
 | Portals | `sources: [{ id, jobId, url, location, firstSeenAt }]`, one entry for each posting found |
-| Job | `title`, `company`, `jobType`, `postedAt`, `closesAt`, `salary: { min, max, currency, period } \| null` |
+| Job | `title`, `company`, `jobType`, `postedAt`, `closesAt`, `closedAt`, `salary: { min, max, currency, period } \| null` |
 | Place | `location` (display text), `countries` (ISO-2), `worldwide`, `isRemote`, `region` |
 | Contact | `applyUrl`, `companyWebsite`, `applicationEmail`, `emailSource`, `emailIsPersonal` |
 | Text | `excerpt` (300 characters), `description` (plain text, 8,000 characters, stored only when there is an application email) |
@@ -166,10 +162,15 @@ Indexes: unique `{ userId: 1, jobHash: 1 }`; `{ userId: 1, createdAt: -1 }`;
 
 Location is left out of the hash because sites describe it differently, such as "Colombo", "Island-wide" or "Sri
 Lanka". The cost: if a company advertises the same title in two cities, the user sees one match with both links. If
-the second opening is found on a later day, it joins the earlier match and is not announced as new.
+the second opening is found on a later day, it joins the earlier match and is not announced as new. The job card
+always shows **every** location with its own link (section 7).
 
 **Retention.** Matches expire after 90 days. If a job is still live when a later run finds it again, its expiry
-moves forward, so it does not return as new. Jobs past `closesAt` are hidden, as the Himalayas terms require.
+moves forward, so it does not return as new.
+
+**Closed jobs.** A job past `closesAt`, or reported closed by its source, leaves the active list, as the Himalayas
+and Jobicy terms require. If the user already applied, it stays in their list marked "No longer available". Once a
+day, the runner checks saved Jobicy jobs with its batch status endpoint, up to 100 IDs per request.
 
 ### Change to existing collections
 
@@ -249,16 +250,20 @@ identifies the owner by `jobmailUserId`, not `userId`, so the list records the o
 | Region | Automatic sources | Which jobs qualify |
 | --- | --- | --- |
 | **Sri Lanka** | ITPro.lk, Intern.lk (when switched on), Himalayas, Jobicy | Every job from a Sri Lankan site. From global sources, only jobs open to Sri Lanka or worldwide |
-| **Global: countries** | Himalayas, Jobicy | Jobs open to a chosen country, or worldwide |
-| **Global: Anywhere / Remote** | Himalayas, Jobicy | Jobs open worldwide |
+| **Global (remote jobs only): countries** | Himalayas, Jobicy | Jobs open to a chosen country, or worldwide |
+| **Global (remote jobs only): Anywhere** | Himalayas, Jobicy | Jobs open worldwide |
 
 Region filtering uses only each source's structured location: `locationRestrictions` for Himalayas, `jobGeo` for
 Jobicy, and the site's own country for Sri Lankan sites. It never guesses from the title or description. Jobicy
 also uses area names such as "Europe", so a fixed table maps them to countries. A value the table does not know
 matches no country.
 
+**Jobicy adds little for Sri Lanka.** Its list of 55 locations does not include Sri Lanka, so only its "Anywhere"
+jobs qualify: 2 of the 100 newest. "APAC" does not say which countries it covers, so it is not counted as Sri Lanka.
+Jobicy is mainly useful for Global users who choose countries such as the USA, UK, Canada or Singapore.
+
 **Global currently means remote jobs.** Neither global source lists ordinary on-site jobs, and the broader APIs
-do not suit us (section 4.3). The page will say "remote jobs open to these countries".
+do not suit us (section 4.3). The page says this wherever Global is chosen (section 7).
 
 ### 4.2 Sri Lankan sites and LinkedIn
 
@@ -287,7 +292,7 @@ I requested real listings from the open APIs and looked for application emails i
 | Source | Sample | Application emails | Decision |
 | --- | --- | --- | --- |
 | **Himalayas** | 103 results for 3 titles; 26 with salary | None | **Integrated** |
-| **Jobicy** | 50 jobs; salary fields available | 10 contain an address; none looked like an application address | **Integrated** (N2) |
+| **Jobicy** | 50 jobs for emails; 100 newest for coverage, 48 with salary | 10 of 50 contain an address; none looked like an application address | **Integrated.** Terms checked and they fit (section 4.4) |
 | Remote OK | 100 latest | At most 1 | Excluded for now: adds little beyond the two above |
 | Arbeitnow | 300 jobs, mostly Germany | None | Excluded: commercial use needs a paid agreement |
 | Remotive | 12 results | 2 | Excluded: terms forbid collecting sign-ups to show listings, and our app requires sign-in |
@@ -302,7 +307,25 @@ I requested real listings from the open APIs and looked for application emails i
 | ITPro.lk | One list per day (100 newest jobs in 2 pages), then one detail request per new job | At least 10 seconds between requests; visible source link |
 | Intern.lk | One feed request per day. Never job pages or undocumented endpoints | Links to the Intern.lk page; visible source link |
 | Himalayas | One search per title and country per day | Every Apply action uses its `applicationLink`; visible credit; no passing to third parties; expired jobs removed |
-| Jobicy | One list per day | Clear credit with a direct link; every Apply action goes to the job URL in the feed |
+| Jobicy | One list per day, read in pages of 100 until it reaches jobs already seen, at most 10 pages. One status check per 100 saved jobs | Clear credit with a direct link; every Apply action goes to the job URL in the feed; closed jobs leave the active list; no calls in minute 00 of an hour |
+
+**Jobicy terms, checked on 15 December 2026.** Section 4.7 of its terms says the API rules take priority over its
+general copyright clauses for data from the API.
+
+| Topic | What the terms say | Effect on us |
+| --- | --- | --- |
+| Use by job apps | Job boards, aggregators, career tools, commercial products and automated job matching are allowed without approval | Fits |
+| Attribution | Credit Jobicy clearly as the original source. Never present its jobs as our own | "Source: Jobicy", with a link, on every card and in the digest |
+| Link-back | Apply links from the free API must go to the job page on Jobicy | **Apply on site** opens the feed's `url` unchanged. No email applications |
+| Rate limit | 30 requests per second per IP address. Cache responses, and obey `Retry-After` on HTTP 429 | We make a few requests per day |
+| Timing | Avoid minute 00 of each hour. Check job status hourly or less often | Calls wait for the next tick; status is checked once a day |
+| Storage | Allowed without a time limit if closed jobs are marked and leave active lists | Covered in section 2.1 |
+| Coverage | Jobs from the last 7 days, shown after a 3-hour delay | Daily reading is enough |
+| Changes | Jobicy may change its terms, limits or access | The source can be switched off without a deploy |
+
+The 100 newest Jobicy jobs covered only about 6 hours, so one page a day would miss most of them. If the 10-page
+limit is ever reached, the run statistics record it. Jobicy also offers paid direct links and referral links. We use
+neither.
 
 **Whole lists are better than title searches where a source allows them.** All users share one ITPro.lk list, so
 its traffic does not grow with the number of titles. The same matcher then runs on every source. ITPro.lk lists
@@ -310,6 +333,8 @@ about 9 new jobs a day. Spare time in each tick loads their details in advance, 
 for the 10-second gap.
 
 Every request sends `User-Agent: JobMailStudio/1.0 (+https://www.jobemail.me)` and times out after 6 seconds.
+
+Both cron-job.org jobs can still run every 5 minutes, because the adapter itself avoids minute 00 for Jobicy.
 
 ITPro.lk publishes no explicit reuse licence. The project owner will email them, and Intern.lk, before launch.
 
@@ -463,7 +488,8 @@ queries are already cached, so the next tick continues quickly. "Run now" uses t
 | Source | Requests per day |
 | --- | --- |
 | ITPro.lk | 2 list pages and about 9 job details, for any number of users |
-| Intern.lk, Jobicy | 1 each |
+| Intern.lk | 1 |
+| Jobicy | About 4 to 10 list pages, plus 1 status check per 100 saved jobs |
 | Himalayas | Distinct title and country pairs. 60 titles in 3 countries need about 180, against 10,000 allowed with a free key |
 
 If 100 users choose 08:00, 25 users per tick finish within about 20 minutes when the cache is warm. Concurrency can
@@ -484,8 +510,11 @@ A **Job Matches** item is added to the sidebar after Send Email, at `/job-matche
 
 **Job card:** title, company, salary if given, type, posted date and actions, plus:
 
-- A **location chip**: country and city, or "Remote: Sri Lanka", "Remote: 3 countries" or "Remote: Worldwide".
-- **Found on:** a link to each portal where the job appeared.
+- **Location chips:** one for each location, such as "Colombo, Sri Lanka", "Remote: Germany" or "Remote: Worldwide".
+  After three, a "+2 more" chip opens the rest.
+- **Found on:** every posting, with its portal, location and own link, such as "ITPro.lk, Colombo" and "ITPro.lk,
+  Kandy". A posting added on a later day appears here too.
+- **Source credit** for each portal, as the Himalayas and Jobicy terms require.
 
 | Available | Main button |
 | --- | --- |
@@ -493,12 +522,27 @@ A **Job Matches** item is added to the sidebar after Send Email, at `/job-matche
 | Apply link | **Apply on site**, then an optional "Mark as applied" |
 | Company website only | **Company website** |
 
-**Search region** is a two-option control at the top of the preferences panel: **Sri Lanka** or **Global**. Global
-shows "Anywhere / Remote" and a searchable country list (up to 5). Text below it names the sources that will be
-searched and says that Global covers remote jobs. The current region also appears in the page header.
+**Search region** is a two-option control at the top of the preferences panel: **Sri Lanka** or **Global (remote
+only)**. Global shows "Anywhere / Remote" and a searchable country list (up to 5). The "remote only" wording is used
+in three places, so nobody expects on-site jobs abroad:
+
+| Place | Text |
+| --- | --- |
+| Option label | **Global (remote only)** |
+| Below the country list | "Shows remote jobs you can do from these countries. On-site jobs abroad are not included yet." |
+| Page header and empty state | "Searching: Global, remote jobs only" |
+
+The panel also names the sources that will be searched.
 
 **Also search on:** a row of buttons for the region's link-out sites, with a menu to choose which saved title to
-search. Sites that cannot be prefilled are labelled "opens home page". The row is hidden if every site is off.
+search. The row is hidden if every site is off. The label tells the user what will happen:
+
+| Sites | Button label | Help text |
+| --- | --- | --- |
+| LinkedIn, XpressJobs, ikmanJOBS, DreamJobs, Finders | "Search on LinkedIn" | "Opens a search for *Software Engineer Intern*" |
+| TopJobs, Rooster, Jobster | "Open TopJobs" | "Opens the home page. You will need to search there yourself." |
+
+The help text is visible on the page, not only on hover, so it also works on phones and with screen readers.
 
 **Preferences panel:** region, reorderable titles, filters, 10/15/20, time, timezone (detected from the browser), on/off,
 digest toggle, **Run now**.
@@ -552,14 +596,16 @@ this would cost more API calls. Word-order tolerance is limited to seniority wor
 | Region | LK keeps Sri Lankan and worldwide jobs and drops other countries; chosen countries are respected; unknown areas match nothing; free text never changes the result |
 | Cache key | Changes with title, region, country, filters and date; does not change with country order; two runs at once cause one request |
 | Switches | A disabled source is not called or read from cache and is recorded as `skipped`; a hand-edited switch is never overwritten |
-| Cross-site deduplication | The same job on two sites gives one match listing both; a later sighting adds a portal without resetting the status |
+| Cross-site deduplication | The same job on two sites gives one match listing both; a later sighting adds a portal without resetting the status; every location and link is kept and returned by the API |
 | Email rules | Addresses are never offered from sources that do not allow email applications |
 | Adapters | Recorded, trimmed fixtures; timeouts, `429`, bad data and the gap between requests |
 | Run statistics | Every source has an entry in every run, including failed and skipped ones |
 | Cron | Two triggers at once, expired leases, deferral, retries, and one scheduled run per day |
 | Limits | 10, 15 and 20 are enforced on the server, and partial matches never fill empty places |
 | **Account deletion** | Creates data in every collection for two users, deletes one, and confirms nothing of theirs is left and the other is untouched. A forced failure must be reported. The test also fails if code uses a collection missing from the shared list |
-| Link-outs | Correct addresses for each region, with special characters encoded |
+| Link-outs | Correct addresses for each region, with special characters encoded; home-page-only sites use the "Open" label |
+| Closed jobs | Closed and expired jobs leave the active list; applied ones stay, marked as unavailable |
+| Jobicy paging | Stops at jobs already seen, continues in a later tick, respects the page limit and avoids minute 00 |
 
 Tests never call live APIs. Database tests use `mongodb-memory-server`, so atomic claims and unique indexes are
 tested against a real MongoDB engine.
@@ -596,6 +642,6 @@ then announce it. Nothing runs for a user until they turn it on. To stop everyth
 - Intern.lk: [RSS feed](https://intern.lk/api/public/jobs.rss), [llms.txt](https://intern.lk/llms.txt), [terms](https://intern.lk/terms)
 - Link-out sites: [XpressJobs terms](https://xpress.jobs/termsconditions), [Rooster terms](https://rooster.org/terms-of-service), [LinkedIn on automated tools](https://www.linkedin.com/help/linkedin/answer/a1341387)
 - Himalayas: [API docs](https://himalayas.app/docs/remote-jobs-api), [API terms](https://himalayas.app/terms#api)
-- [Adzuna terms](https://developer.adzuna.com/docs/terms_of_service), [Remotive API terms](https://github.com/remotive-com/remote-jobs-api), [Arbeitnow API](https://www.arbeitnow.com/api/job-board-api), [Jobicy API](https://jobi.cy/apidocs), [JSearch](https://www.openwebninja.com/api/jsearch)
+- [Adzuna terms](https://developer.adzuna.com/docs/terms_of_service), [Remotive API terms](https://github.com/remotive-com/remote-jobs-api), [Arbeitnow API](https://www.arbeitnow.com/api/job-board-api), [Jobicy API and fair use](https://jobicy.com/jobs-rss-feed), [Jobicy terms](https://jobicy.com/terms-and-conditions), [JSearch](https://www.openwebninja.com/api/jsearch)
 - [cron-job.org FAQ](https://cron-job.org/en/faq/), [Vercel cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing), [Vercel function duration](https://vercel.com/docs/functions/configuring-functions/duration)
 - [Azure DocumentDB feature compatibility](https://learn.microsoft.com/en-us/azure/documentdb/compatibility-query-language)
