@@ -223,10 +223,18 @@ export async function DELETE(request: NextRequest) {
     }
 
     const collection = await getCollection();
-    const result = await collection.deleteOne({ _id: new ObjectId(id), userId });
+    // An email that is being sent right now can't be withdrawn.
+    const result = await collection.deleteOne({
+      _id: new ObjectId(id),
+      userId,
+      status: { $ne: 'sending' },
+    });
 
     if (result.deletedCount === 0) {
-      return NextResponse.json({ error: 'Scheduled email not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Scheduled email not found or currently sending' },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({ success: true });

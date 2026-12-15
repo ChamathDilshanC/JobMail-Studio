@@ -161,6 +161,7 @@ export default function Scheduled({ onNavigate }: ScheduledProps = {}) {
   const statusBadge = (status: ScheduledEmail['status']) => {
     switch (status) {
       case 'pending':
+      case 'sending':
         return 'bg-yellow-100 dark:bg-yellow-500/10 text-yellow-800 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800/50';
       case 'sent':
         return 'bg-green-100 dark:bg-green-500/10 text-green-800 dark:text-green-400 border-green-200 dark:border-green-800/50';
@@ -171,14 +172,19 @@ export default function Scheduled({ onNavigate }: ScheduledProps = {}) {
     }
   };
 
-  const filteredScheduled =
-    statusFilter === 'all'
-      ? scheduled
-      : scheduled.filter(item => item.status === statusFilter);
+  // "sending" lasts a few seconds, so it is listed with the pending emails.
+  const matchesFilter = (item: ScheduledEmail, filter: typeof statusFilter) =>
+    filter === 'all' ||
+    item.status === filter ||
+    (filter === 'pending' && item.status === 'sending');
+
+  const filteredScheduled = scheduled.filter(item =>
+    matchesFilter(item, statusFilter)
+  );
 
   const statusCounts = {
     all: scheduled.length,
-    pending: scheduled.filter(item => item.status === 'pending').length,
+    pending: scheduled.filter(item => matchesFilter(item, 'pending')).length,
     sent: scheduled.filter(item => item.status === 'sent').length,
     failed: scheduled.filter(item => item.status === 'failed').length,
     cancelled: scheduled.filter(item => item.status === 'cancelled').length,
@@ -356,7 +362,9 @@ export default function Scheduled({ onNavigate }: ScheduledProps = {}) {
                         <XCircle className="h-3.5 w-3.5" />
                         {item.error === 'auth_expired'
                           ? 'Google access expired — reconnect your account above and re-schedule.'
-                          : item.error}
+                          : item.error === 'delivery_unconfirmed'
+                            ? 'Delivery could not be confirmed. Check your Gmail Sent folder before sending it again.'
+                            : item.error}
                       </p>
                     )}
                     {item.status === 'sent' && (
@@ -383,13 +391,15 @@ export default function Scheduled({ onNavigate }: ScheduledProps = {}) {
                         Cancel
                       </button>
                     )}
-                    <button
-                      onClick={() => handleDelete(item.id)}
-                      className="rounded-lg border border-red-300 dark:border-red-800/60 p-2 text-red-600 dark:text-red-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/30"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {item.status !== 'sending' && (
+                      <button
+                        onClick={() => handleDelete(item.id)}
+                        className="rounded-lg border border-red-300 dark:border-red-800/60 p-2 text-red-600 dark:text-red-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/30"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </motion.div>
               ))}
