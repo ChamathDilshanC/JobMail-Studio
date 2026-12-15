@@ -11,7 +11,7 @@ export interface ScheduledEmail {
   attachments?: GmailSendAttachment[];
   attachmentNames: { cv?: string; coverLetter?: string };
   scheduledFor: string;
-  status: 'pending' | 'sent' | 'failed' | 'cancelled';
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled';
   companyName?: string;
   position?: string;
   templateId?: number;

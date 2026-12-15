@@ -11,9 +11,10 @@
 
 - Confirm `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY` are configured in Vercel.
 - Confirm `CRON_SECRET` is identical in Vercel and GitHub Actions repository secrets.
-- Check the `scheduled-email-cron.yml` run history and the Vercel function logs.
+- Check the cron-job.org execution history first, then the `scheduled-email-cron.yml` runs and the Vercel function logs.
+- "Delivery could not be confirmed" means the server stopped after it began sending. Check the Gmail Sent folder before sending the email again.
 - A user must have completed the Google auth-code flow so a refresh token is stored.
-- GitHub scheduled workflows are best-effort and may be delayed.
+- GitHub scheduled workflows can be hours late. If emails are late, confirm the cron-job.org job is enabled.
 
 ## Resume data is missing
 

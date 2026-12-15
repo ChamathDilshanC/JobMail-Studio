@@ -147,7 +147,7 @@ graph TB
         Gemini["Gemini API\n(gemini-3.6-flash)"]
     end
 
-    GHA["GitHub Actions\nscheduled-email-cron.yml\n(every 5 min)"]
+    GHA["cron-job.org (every 5 min)\nGitHub Actions as backup"]
     Skills["Job Portal Skills API"]
     Uni["Hipolabs Universities API"]
     JobPosting["Job posting page\n(Greenhouse/Lever/etc.)"]
@@ -195,7 +195,7 @@ sequenceDiagram
     participant G as Google OAuth
     participant API as Next.js API Routes
     participant DB as Azure Cosmos DB
-    participant GHA as GitHub Actions cron
+    participant GHA as Cron trigger
 
     U->>B: Click "Sign in with Google"
     B->>G: useGoogleLogin({flow: 'auth-code', scope: 'gmail.send userinfo.email'})
@@ -313,7 +313,7 @@ erDiagram
 - **Rich text body editor** — live-rendered preview by default, with an opt-in Quill editor (edit → regenerate-from-template → preview-before-send loop)
 - **Larger send preview** — review the complete email body, recipient, subject, and attachments in a high-visibility preview before sending
 - **Gmail API direct send** with attachments, or an Outlook `mailto:` fallback for everyone else
-- **Schedule for later (Gmail)** — pick a future date/time; a GitHub Actions cron job hits a protected endpoint every 5 minutes and sends due emails even if you're not signed in at that moment
+- **Schedule for later (Gmail)** — pick a future date/time; an external cron job calls a protected endpoint every 5 minutes and sends due emails even if you're not signed in at that moment
 - **Open tracking (opt-in, on by default)** — a "Track Email Opens" toggle embeds an invisible pixel that records open count and first/last-opened time, for both immediate and scheduled sends. Still user-toggleable per send, since a hidden tracking pixel is a known spam-filter signal some senders prefer to avoid.
 - **Email History with live open-status updates** — stats (sent/pending/failed/companies) plus a small application "pipeline" view (interview scheduled/offered/rejected). While the History page is open, it silently re-checks for new opens every 15 seconds (paused when the tab isn't visible) and updates the "Opened" badge on a card automatically — no manual refresh needed to see when a recruiter opens your email.
 - **One-click tailored DevResume CV** — when DevResume is connected, enter Company Name and Position, click **Generate DevResume CV**, watch the real-time progress slider, and attach the resulting PDF without leaving the email flow
@@ -344,7 +344,7 @@ erDiagram
 | AI resume parsing | Google Gemini API (`@google/genai`, `gemini-3.6-flash`), `mammoth` for DOCX text extraction |
 | Email sending | Gmail API (`googleapis`), `mailto:` for Outlook |
 | Rich text editing | `react-quill-new` |
-| Scheduling | GitHub Actions cron (5-minute schedule) → protected Next.js API route |
+| Scheduling | cron-job.org every 5 minutes (GitHub Actions as backup) → protected Next.js API route |
 | Job URL parsing | `cheerio` (HTML parsing) with SSRF guards |
 | Notifications | `goey-toast` |
 | Hosting | Vercel |
@@ -456,7 +456,7 @@ Defined in `.env.local.example`; copy to `.env.local` and fill in real values. B
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google sign-in (client-side) | [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) |
 | `GOOGLE_CLIENT_SECRET` | **Required.** Server-side exchange of the auth-code sign-in flow for tokens (`/api/auth/google/exchange`) — this is what makes background/scheduled sending possible | Same as above |
 | `TOKEN_ENCRYPTION_KEY` | Any secret string; derives the AES-256-GCM key that encrypts stored Google refresh tokens at rest | Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `CRON_SECRET` | Shared secret the scheduled-email cron job presents as `Authorization: Bearer <CRON_SECRET>` | Generate your own random string; also set as a GitHub Actions repo secret of the same name |
+| `CRON_SECRET` | Shared secret the scheduled-email cron job presents as `Authorization: Bearer <CRON_SECRET>` | Generate your own random string; also set in the cron-job.org header and as a GitHub Actions repo secret of the same name |
 | `APP_BASE_URL` | Public base URL of this deployment (no trailing slash) — used by the cron job to build tracking-pixel links, since there's no `window.location` in that context | Your deployment's public URL |
 | `MONGODB_URI` | All storage (resumes, CV files, history, scheduled emails, auth tokens) | Azure Portal → Azure Cosmos DB for MongoDB → Connection Strings (or any Mongo-compatible URI) |
 | `NEXT_PUBLIC_SKILLS_API_KEY` | Skills autosuggest in Resume Builder | Job Portal Skills API |
@@ -523,11 +523,11 @@ Three workflows under `.github/workflows/`:
 
 - **`ci.yml`** — runs on every push/PR to `main`: install, `next build`, then `tsc --noEmit` (run after the build, since `next build` generates `next-env.d.ts`)
 - **`release.yml`** — tag a version (`git tag vX.Y.Z && git push origin vX.Y.Z`) and it auto-creates a GitHub Release with generated notes
-- **`scheduled-email-cron.yml`** — the actual driver of scheduled sending: fires every 5 minutes and calls `/api/cron/process-scheduled-emails` with the `CRON_SECRET`. This runs on GitHub Actions rather than Vercel Cron because Vercel's Hobby plan caps cron at once/day; 5-minute granularity needs the Pro plan. Requires a `CRON_SECRET` repository secret matching the env var.
+- **`scheduled-email-cron.yml`** — the backup trigger for scheduled sending. The main trigger is a cron-job.org job that calls `/api/cron/process-scheduled-emails` every 5 minutes; see [DEPLOYMENT.md](./DEPLOYMENT.md#scheduled-email-trigger-cron-joborg) for setup. GitHub often delays scheduled runs for hours, and Vercel's Hobby plan caps cron at once/day. Requires a `CRON_SECRET` repository secret matching the env var.
 
 ### Other Platforms
 
-- **Netlify**, **Azure App Service**, or any Node.js host work in principle — you'll need to replace `scheduled-email-cron.yml` with an equivalent scheduler on that platform if you move off GitHub Actions.
+- **Netlify**, **Azure App Service**, or any Node.js host work in principle — point the cron trigger at the new address if you move off Vercel.
 
 ## 📚 Documentation
 

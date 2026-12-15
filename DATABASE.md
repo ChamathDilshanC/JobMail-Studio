@@ -41,7 +41,7 @@ Indexes created by the route:
 
 ### `scheduled_emails`
 
-Stores pending, sent, failed, or cancelled scheduled messages, including `userId`, `scheduledFor`, message body, attachments, tracking metadata, and status.
+Stores pending, sending, sent, failed, or cancelled scheduled messages, including `userId`, `scheduledFor`, message body, attachments, tracking metadata, and status. `claimId`, `claimedAt`, and `sendStartedAt` record which cron call is sending a message and how far it got.
 
 Indexes:
 
