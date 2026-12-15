@@ -3,6 +3,7 @@
 import { JobLinkOuts } from '@/app/components/jobs/JobLinkOuts';
 import { JobMatchCard } from '@/app/components/jobs/JobMatchCard';
 import { JobPreferencesPanel } from '@/app/components/jobs/JobPreferencesPanel';
+import type { PageType } from '@/components/sidebar-01/types';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,9 +19,11 @@ import {
 } from '@/lib/jobs/client';
 import { dayLabel, regionLabel, runNotice, timeLabel, type RunNotice } from '@/lib/jobs/labels';
 import type { MatchResponse, RunResponse } from '@/lib/jobs/matches';
+import { storePrefill } from '@/lib/jobs/prefill';
 import type { PreferencesResponse } from '@/lib/jobs/preferences';
 import type { MatchStatus, Region } from '@/lib/jobs/types';
 import { fadeInUp, staggerContainer } from '@/lib/motion';
+import { requestHistoryEmail } from '@/lib/openHistoryEmail';
 import { getCachedData, setCachedData } from '@/lib/pageDataCache';
 import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -85,7 +88,11 @@ function LoadingCards() {
   );
 }
 
-export default function JobMatches() {
+export default function JobMatches({
+  onNavigate,
+}: {
+  onNavigate: (page: PageType) => void;
+}) {
   const { user, isAuthenticated } = useAuth();
   const uid = user?.uid;
   const cacheKey = `job-matches:${uid}`;
@@ -182,6 +189,19 @@ export default function JobMatches() {
     } catch (failure) {
       showToast('error', 'Not Updated', message(failure));
     }
+  };
+
+  const handleSendApplication = (match: MatchResponse) => {
+    if (!uid) return;
+    if (match.status === 'new') void handleStatusChange(match, 'viewed');
+    storePrefill(uid, match);
+    onNavigate('send-email');
+  };
+
+  const handleOpenEmail = (emailHistoryId: string) => {
+    if (!uid) return;
+    requestHistoryEmail(uid, emailHistoryId);
+    onNavigate('history');
   };
 
   const handleLoadMore = async () => {
@@ -418,7 +438,13 @@ export default function JobMatches() {
                   className="space-y-4"
                 >
                   {items.map(match => (
-                    <JobMatchCard key={match.id} match={match} onStatusChange={handleStatusChange} />
+                    <JobMatchCard
+                      key={match.id}
+                      match={match}
+                      onStatusChange={handleStatusChange}
+                      onSendApplication={handleSendApplication}
+                      onOpenEmail={handleOpenEmail}
+                    />
                   ))}
                 </motion.div>
               </section>

@@ -11,6 +11,7 @@ import {
   loadEmailHistory,
   updateApplicationStatus,
 } from '@/lib/emailHistoryService';
+import { takeHistoryEmailRequest } from '@/lib/openHistoryEmail';
 import { fadeInUp, staggerContainer } from '@/lib/motion';
 import { getCachedData, setCachedData } from '@/lib/pageDataCache';
 import { showToast } from '@/lib/toast';
@@ -84,6 +85,14 @@ export default function History() {
         setEmailHistory(history);
         setCachedData(cacheKey, history);
         setLastSyncedAt(new Date());
+        const requestedId = takeHistoryEmailRequest(user.uid);
+        const requested = history.find(email => email.id === requestedId);
+        if (requested) {
+          setSelectedEmail(requested);
+          setShowModal(true);
+        } else if (requestedId) {
+          showToast('info', 'Email Not Found', 'It may have been deleted from your history.');
+        }
       } catch (error) {
         console.error('Error loading email history:', error);
       } finally {

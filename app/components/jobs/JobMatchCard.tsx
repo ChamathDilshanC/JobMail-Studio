@@ -13,7 +13,7 @@ import type { MatchResponse } from '@/lib/jobs/matches';
 import type { MatchStatus } from '@/lib/jobs/types';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { AlertTriangle, Banknote, Briefcase, Building2, Calendar, ExternalLink, MapPin } from 'lucide-react';
+import { AlertTriangle, Banknote, Briefcase, Building2, Calendar, ExternalLink, MapPin, Send } from 'lucide-react';
 import { useState } from 'react';
 
 const VISIBLE_LOCATIONS = 3;
@@ -39,12 +39,19 @@ const STATUS_LABEL: Record<MatchStatus, string> = {
 interface JobMatchCardProps {
   match: MatchResponse;
   onStatusChange: (match: MatchResponse, status: MatchStatus) => void;
+  onSendApplication: (match: MatchResponse) => void;
+  onOpenEmail: (emailHistoryId: string) => void;
 }
 
 const badge = 'rounded-full border px-2.5 py-0.5 text-xs font-semibold';
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
-export function JobMatchCard({ match, onStatusChange }: JobMatchCardProps) {
+export function JobMatchCard({
+  match,
+  onStatusChange,
+  onSendApplication,
+  onOpenEmail,
+}: JobMatchCardProps) {
   const [showAllLocations, setShowAllLocations] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const locations = uniqueLocations(match.postings);
@@ -53,6 +60,11 @@ export function JobMatchCard({ match, onStatusChange }: JobMatchCardProps) {
   const applyUrl = openPosting?.url ?? match.applyUrl;
   const details = match.description || match.excerpt;
   const hasMore = details.length > Math.min(match.excerpt.length, SHORT_TEXT);
+  const canSendEmail =
+    Boolean(match.applicationEmail) &&
+    !match.isClosed &&
+    !match.isScheduled &&
+    match.status !== 'applied';
   const company = match.company ?? 'Company not stated';
 
   const markViewed = () => {
@@ -202,8 +214,13 @@ export function JobMatchCard({ match, onStatusChange }: JobMatchCardProps) {
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
+        {canSendEmail && (
+          <Button onClick={() => onSendApplication(match)}>
+            <Send /> Send application
+          </Button>
+        )}
         {!match.isClosed && (
-          <Button asChild>
+          <Button variant={canSendEmail ? 'outline' : 'default'} asChild>
             <a href={applyUrl} {...external} onClick={markViewed}>
               Apply on site <ExternalLink />
             </a>
@@ -218,7 +235,11 @@ export function JobMatchCard({ match, onStatusChange }: JobMatchCardProps) {
         )}
         <div className="flex flex-wrap gap-1 sm:ml-auto">
           {match.status === 'applied' ? (
-            match.appliedVia === 'site' && (
+            match.emailHistoryId ? (
+              <Button variant="ghost" onClick={() => onOpenEmail(match.emailHistoryId ?? '')}>
+                View sent email
+              </Button>
+            ) : (
               <Button variant="ghost" onClick={() => onStatusChange(match, 'viewed')}>
                 Not applied yet
               </Button>

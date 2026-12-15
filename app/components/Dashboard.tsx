@@ -60,7 +60,7 @@ export function Dashboard() {
       case 'send-email':
         return <SendEmail onNavigate={navigateToPage} />;
       case 'job-matches':
-        return <JobMatches />;
+        return <JobMatches onNavigate={navigateToPage} />;
       case 'templates':
         return <EmailTemplates />;
       case 'cover-letter':

@@ -60,6 +60,13 @@ import { showToast } from '@/lib/toast';
 import { loadFavoriteTemplateIds } from '@/lib/favoriteTemplates';
 import type { CoverLetter } from '@/lib/coverLetter';
 import { stripLeadingGreeting } from '@/lib/coverLetter';
+import { updateMatch } from '@/lib/jobs/client';
+import {
+  suggestProfileId,
+  suggestTemplate,
+  takePrefill,
+  type JobPrefill,
+} from '@/lib/jobs/prefill';
 import { preserveTemplateEmailStyles } from '@/lib/emailHtmlStylePreservation';
 import {
   applyEmailLayout,
@@ -156,6 +163,8 @@ interface SendEmailDraft {
   emailWidth: EmailWidth;
   customSubject: string;
   customSubjectEnabled: boolean;
+  jobMatch: JobPrefill | null;
+  selectedTemplate: TemplateType;
 }
 
 function sendEmailDraftKey(uid?: string | null): string {
@@ -400,6 +409,14 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
   const [customSubject, setCustomSubject] = useState('');
   const [customSubjectEnabled, setCustomSubjectEnabled] = useState(false);
   const copiedAttachmentsAppliedRef = useRef(false);
+  // Set while this email is an application for a job from Job Matches. The
+  // ref lets the loading effects below see it during the same render.
+  const [jobMatch, setJobMatchState] = useState<JobPrefill | null>(null);
+  const jobMatchRef = useRef<JobPrefill | null>(null);
+  const setJobMatch = (next: JobPrefill | null) => {
+    jobMatchRef.current = next;
+    setJobMatchState(next);
+  };
 
   // Template selection and resume data
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType>(
@@ -488,6 +505,10 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
     setCustomSubjectEnabled(
       draft.customSubjectEnabled ?? Boolean(draft.customSubject)
     );
+    if (draft.jobMatch) {
+      setJobMatch(draft.jobMatch);
+      setSelectedTemplate(draft.selectedTemplate);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
 
@@ -511,6 +532,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
         emailWidth?: EmailWidth;
       };
 
+      setJobMatch(null);
       copiedAttachmentsAppliedRef.current = true;
       setFormData({
         companyName: copy.companyName || '',
@@ -576,6 +598,36 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
     }
   }, [user?.uid]);
 
+  // Open a job from Job Matches: fill in the job and start a clean email.
+  useEffect(() => {
+    const prefill = user?.uid ? takePrefill(user.uid) : null;
+    if (!prefill) return;
+
+    setJobMatch(prefill);
+    setFormData({
+      companyName: prefill.companyName,
+      position: prefill.position,
+      recipientEmail: prefill.recipientEmail,
+    });
+    setJobUrl(prefill.jobUrl);
+    setJobDescription(prefill.jobDescription);
+    setAdditionalDetails(EMPTY_ADDITIONAL_DETAILS);
+    setShowAdditionalDetails(false);
+    setAiGeneratedEmail(null);
+    setEditedBodyHtml(null);
+    setIsEditingBody(false);
+    setEmailGenerationMode('template');
+    setCustomSubject('');
+    setCustomSubjectEnabled(false);
+    setEmailClient('gmail');
+    setSendMode('now');
+    setScheduledFor(null);
+    const template = suggestTemplate(prefill.position);
+    const saved = localStorage.getItem('selectedTemplateId');
+    if (template !== null) setSelectedTemplate(template);
+    else if (saved) setSelectedTemplate(parseInt(saved) as TemplateType);
+  }, [user?.uid]);
+
   // Keep the draft in memory so sidebar navigation preserves it, while a full
   // browser refresh starts with a clean compose form.
   useEffect(() => {
@@ -604,6 +656,8 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
       emailWidth,
       customSubject,
       customSubjectEnabled,
+      jobMatch,
+      selectedTemplate,
     });
   }, [
     formData,
@@ -629,6 +683,8 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
     emailWidth,
     customSubject,
     customSubjectEnabled,
+    jobMatch,
+    selectedTemplate,
     user?.uid,
   ]);
 
@@ -797,8 +853,9 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
           loadTemplateSkills(user?.uid, cached.data?.profileId || cachedProfileId)
         );
         setIsLoadingResume(false);
-        if (copiedAttachmentsAppliedRef.current) {
-          // Preserve attachments copied from a scheduled email.
+        if (copiedAttachmentsAppliedRef.current || jobMatchRef.current) {
+          // Preserve attachments copied from a scheduled email. For a job
+          // match, the profile that fits best is chosen below.
         } else if (cvSource === 'profile' && cachedProfileId) {
           applyCvForProfile(cachedProfileId);
         } else {
@@ -825,8 +882,12 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
           loadTemplateSkills(user?.uid, data?.profileId || defaultProfileId)
         );
         setCachedData(cacheKey, { profiles, data });
+        const suggestedProfileId =
+          jobMatchRef.current && suggestProfileId(jobMatchRef.current.position, profiles);
         if (copiedAttachmentsAppliedRef.current) {
           // Preserve attachments copied from a scheduled email.
+        } else if (suggestedProfileId && suggestedProfileId !== defaultProfileId) {
+          await handleProfileChange(suggestedProfileId);
         } else if (cvSource === 'profile' && defaultProfileId) {
           applyCvForProfile(defaultProfileId);
         } else {
@@ -841,7 +902,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
 
     // Load selected template from localStorage
     const savedTemplateId = localStorage.getItem('selectedTemplateId');
-    if (savedTemplateId) {
+    if (savedTemplateId && !jobMatchRef.current) {
       setSelectedTemplate(parseInt(savedTemplateId) as TemplateType);
     }
     const layoutPreferenceVersion = localStorage.getItem('emailLayoutPreferenceVersion');
@@ -1337,7 +1398,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
         const templateName =
           TEMPLATE_METADATA.find(t => t.id === selectedTemplate)?.name ||
           'Custom Template';
-        await saveEmailToHistory(user?.uid, {
+        const historyId = await saveEmailToHistory(user?.uid, {
           companyName: formData.companyName,
           position: formData.position,
           recipientEmail: formData.recipientEmail,
@@ -1357,6 +1418,22 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
           emailBodyHtml: displayedBodyHtml,
           trackingId,
         });
+        if (jobMatch) {
+          try {
+            await updateMatch(jobMatch.matchId, {
+              status: 'applied',
+              ...(historyId ? { emailHistoryId: historyId } : { appliedVia: 'email' }),
+            });
+          } catch (error) {
+            console.error('Error marking the job match as applied:', error);
+            showToast(
+              'warning',
+              'Job Match Not Updated',
+              'Your email was sent. Mark the job as applied on the Job Matches page.'
+            );
+          }
+          setJobMatch(null);
+        }
 
         // The draft is now safely sent - nothing left to protect against a
         // tab switch, so drop it instead of resurrecting a "sent" email.
@@ -1458,9 +1535,11 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
         templateName,
         emailAlignment,
         emailWidth,
+        jobMatchId: jobMatch?.matchId,
       });
 
       if (result.success) {
+        setJobMatch(null);
         // The draft is now safely scheduled server-side - nothing left to
         // protect against a tab switch.
         inMemorySendEmailDrafts.delete(sendEmailDraftKey(user?.uid));
@@ -1527,6 +1606,7 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
   };
 
   const handleClearDetails = () => {
+    setJobMatch(null);
     setFormData({ companyName: '', position: '', recipientEmail: '' });
     setAdditionalDetails(EMPTY_ADDITIONAL_DETAILS);
     setShowAdditionalDetails(false);
@@ -1696,6 +1776,26 @@ export default function SendEmail({ onNavigate }: SendEmailProps = {}) {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {jobMatch && (
+          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+            <BriefcaseBusiness className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span className="font-medium text-foreground">
+              Applying to {jobMatch.position}
+              {jobMatch.companyName && ` at ${jobMatch.companyName}`}
+            </span>
+            <span className="text-muted-foreground">
+              The job is marked as applied after this email is sent with Gmail.
+            </span>
+            <button
+              type="button"
+              onClick={() => setJobMatch(null)}
+              className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              <XCircle className="h-4 w-4" aria-hidden /> Remove link
+            </button>
+          </div>
+        )}
 
         <motion.div
           variants={fadeInUp}

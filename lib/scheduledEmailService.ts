@@ -41,6 +41,8 @@ export interface CreateScheduledEmailInput {
   // Off by default at the call site — an invisible open-tracking pixel is a
   // well-known spam-filter signal, so it's opt-in per send.
   trackOpens?: boolean;
+  /** The job match this application is for, if it came from one. */
+  jobMatchId?: string;
 }
 
 export async function scheduleEmail(
