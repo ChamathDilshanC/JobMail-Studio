@@ -4,6 +4,9 @@ This file records notable project changes. Releases are also published through G
 
 ## Unreleased
 
+- Job Matches suggests job titles while you type, including Intern, Associate, and Senior versions. Titles come from the Job Portal Skills API and a built-in list, and any other title can still be typed.
+- A title row that is left empty is now removed instead of causing an error on save.
+- When a job source refuses a request, the search result and the server log show its HTTP status.
 - Added **Daily Job Matches**: up to 10 job titles, a Sri Lanka or Global (remote only) search region, filters, and one search a day at the user's local time, with **Run now** once an hour.
   - Jobs come from ITPro.lk, Himalayas, and Jobicy. Intern.lk is built in but switched off. Other sites are offered as links only.
   - The same job from several sites is shown once, with every location and link, and never returns as new.
