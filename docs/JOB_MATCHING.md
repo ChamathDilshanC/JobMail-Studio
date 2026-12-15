@@ -129,7 +129,7 @@ Indexes: unique `{ key: 1 }`; TTL on `{ expireAt: 1 }`.
 `errorCode`, `digest` (`sending | sent | failed | reconnect`, only when a digest is due), `expireAt`, and `counts` (`fetched`, `matched`, `merged`, `alreadySeen`, `stored`).
 
 **Per-source statistics** are stored on every run:
-`sources: [{ id, status, requests, cacheHits, fetched, matched, stored, ms, errorCode? }]`, where `status` is
+`sources: [{ id, status, requests, cacheHits, fetched, matched, stored, ms, errorCode?, httpStatus? }]`, where `status` is
 `ok`, `cached`, `failed` or `skipped`. `truncated` is added when a page limit cut a list short.
 
 Indexes: unique `{ userId: 1, runKey: 1 }`; `{ userId: 1, startedAt: -1 }`; TTL after 30 days.
@@ -567,6 +567,12 @@ The help text is visible on the page, not only on hover, so it also works on pho
 **Preferences panel:** region, reorderable titles, filters, 10/15/20, time, timezone (detected from the browser), on/off,
 digest toggle, **Run now**.
 
+**Title suggestions** appear after two letters. They come from the Job Portal Skills API, which Your Information
+already uses, plus a built-in list for titles it does not have. Because matching needs the exact level, the list also
+offers Intern, Associate and Senior versions, and a typed level such as "intern soft" is applied to the titles found.
+Titles that mean the same as a saved one are left out. Any other title can still be typed. The code is in
+`lib/jobs/titleSuggestions.ts` and `app/components/jobs/JobTitleInput.tsx`.
+
 ### Prefill
 
 1. The page stores a small payload in `sessionStorage` as `jobMatchPrefill:<uid>` and opens Send Email. This follows
@@ -612,6 +618,7 @@ this would cost more API calls. Word-order tolerance is limited to seniority wor
 | Area | What is proved |
 | --- | --- |
 | Title matching | Every row in section 5, including each seniority pair |
+| Title suggestions | Levels, order, no repeats or saved titles, and one API request per role |
 | Region | LK keeps Sri Lankan and worldwide jobs and drops other countries; chosen countries are respected; unknown areas match nothing; free text never changes the result |
 | Cache key | Changes with title, region, country, filters and date; does not change with country order; two runs at once cause one request |
 | Switches | A disabled source is not called or read from cache and is recorded as `skipped`; a hand-edited switch is never overwritten |

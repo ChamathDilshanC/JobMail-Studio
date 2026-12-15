@@ -1,10 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacheKey, collectSource, type RunContext } from '@/lib/jobs/collect';
 import { ensureJobIndexes, jobCollections } from '@/lib/jobs/collections';
 import { defaultPreferences } from '@/lib/jobs/preferences';
 import { loadSwitches } from '@/lib/jobs/sources';
 import { himalayas } from '@/lib/jobs/sources/himalayas';
-import { SourceError } from '@/lib/jobs/sources/http';
+import { fetchText, SourceError } from '@/lib/jobs/sources/http';
 import type { JobSource } from '@/lib/jobs/sources/types';
 import type { JobSearch } from '@/lib/jobs/types';
 import { fakeClock, fakeSource, job, MINUTE, START, wanted } from './helpers';
@@ -201,6 +201,19 @@ describe('polite requests', () => {
     clock.advance(2 * MINUTE);
     const third = await collectSource(await context(source, clock), source, search);
     expect(third.stats.status).toBe('ok');
+  });
+
+  it('records the status a source refused the request with', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 403 }));
+    const { source, state } = fakeSource([[job()]]);
+    state.before = async () => {
+      await fetchText('https://example.com', new AbortController().signal);
+    };
+    const { stats } = await collectSource(await context(source), source, search);
+    expect(stats).toMatchObject({ status: 'failed', errorCode: 'http_error', httpStatus: 403 });
+    expect(log.mock.calls).toEqual([['Job source itpro failed: http_error', 403]]);
+    vi.restoreAllMocks();
   });
 
   it('keeps the jobs found before a later page failed', async () => {

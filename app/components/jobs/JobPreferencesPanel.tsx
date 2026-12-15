@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { ArrowDown, ArrowUp, Loader2, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CountryPicker } from './CountryPicker';
+import { JobTitleInput } from './JobTitleInput';
 
 interface JobPreferencesPanelProps {
   preferences: PreferencesResponse;
@@ -109,15 +110,14 @@ export function JobPreferencesPanel({
     onRegionChange(region);
   };
 
-  const withNewTitle = (): string[] => {
-    const title = newTitle.trim();
-    return title ? form.titles.concat(title) : form.titles;
-  };
-  const addTitle = () => {
-    if (!newTitle.trim()) return;
-    change({ titles: withNewTitle() });
+  const withNewTitle = (title = newTitle): string[] =>
+    form.titles.concat(title).filter(item => item.trim());
+  const addTitle = (title = newTitle) => {
+    change({ titles: withNewTitle(title) });
     setNewTitle('');
   };
+  const replaceTitle = (index: number, title: string) =>
+    change({ titles: form.titles.map((item, at) => (at === index ? title : item)) });
   const moveTitle = (index: number, offset: number) => {
     const titles = form.titles.slice();
     const [title] = titles.splice(index, 1);
@@ -231,15 +231,15 @@ export function JobPreferencesPanel({
         <ol className="space-y-2">
           {form.titles.map((title, index) => (
             <li key={index} className="flex items-center gap-1.5">
-              <Input
+              <JobTitleInput
                 value={title}
-                maxLength={80}
-                aria-label={`Job title ${index + 1}`}
-                onChange={event =>
-                  change({
-                    titles: form.titles.map((item, at) => (at === index ? event.target.value : item)),
-                  })
-                }
+                label={`Job title ${index + 1}`}
+                taken={form.titles.filter((_, at) => at !== index)}
+                onChange={text => replaceTitle(index, text)}
+                onPick={picked => replaceTitle(index, picked)}
+                onBlur={() => {
+                  if (!title.trim()) change({ titles: form.titles.filter((_, at) => at !== index) });
+                }}
               />
               <Button
                 type="button"
@@ -274,25 +274,21 @@ export function JobPreferencesPanel({
           ))}
         </ol>
         <div className="mt-2 flex gap-2">
-          <Input
+          <JobTitleInput
             value={newTitle}
-            maxLength={80}
+            label="New job title"
             disabled={isFull}
             placeholder={isFull ? 'Maximum reached' : 'For example, Software Engineer Intern'}
-            aria-label="New job title"
-            onChange={event => setNewTitle(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === 'Enter' && newTitle.trim()) {
-                event.preventDefault();
-                addTitle();
-              }
-            }}
+            taken={form.titles}
+            onChange={setNewTitle}
+            onPick={addTitle}
+            onEnter={addTitle}
           />
           <Button
             type="button"
             variant="outline"
             disabled={isFull || !newTitle.trim()}
-            onClick={addTitle}
+            onClick={() => addTitle()}
           >
             <Plus /> Add
           </Button>

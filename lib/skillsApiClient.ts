@@ -111,38 +111,113 @@ const API_BASE_URL =
   'https://your-project.vercel.app';
 const getApiKey = () => process.env.NEXT_PUBLIC_SKILLS_API_KEY;
 
-// Common job positions for fallback autocomplete
-const commonPositions = [
-  'Software Developer',
+// Common job positions, for suggestions the API does not have.
+export const COMMON_POSITIONS = [
   'Software Engineer',
+  'Software Developer',
   'Full Stack Developer',
   'Frontend Developer',
   'Backend Developer',
+  'Web Developer',
   'Mobile Developer',
+  'Android Developer',
+  'iOS Developer',
+  'Flutter Developer',
+  'React Developer',
+  'Node.js Developer',
+  'Java Developer',
+  'Python Developer',
+  'PHP Developer',
+  '.NET Developer',
+  'WordPress Developer',
+  'Game Developer',
+  'Embedded Software Engineer',
+  'Software Architect',
   'DevOps Engineer',
+  'Site Reliability Engineer',
+  'Cloud Engineer',
+  'Platform Engineer',
+  'QA Engineer',
+  'Quality Assurance Engineer',
+  'QA Automation Engineer',
+  'QA Tester',
   'Data Scientist',
   'Data Analyst',
   'Data Engineer',
   'Machine Learning Engineer',
   'AI Engineer',
-  'Product Manager',
-  'Project Manager',
+  'Business Intelligence Analyst',
+  'Database Administrator',
+  'System Administrator',
+  'Systems Engineer',
+  'Network Engineer',
+  'Network Administrator',
+  'Security Engineer',
+  'Cyber Security Analyst',
+  'IT Support Specialist',
+  'IT Support Engineer',
+  'IT Executive',
+  'IT Manager',
+  'Application Support Engineer',
+  'Technical Support Engineer',
   'UI/UX Designer',
+  'Product Designer',
   'Graphic Designer',
   'Web Designer',
   'Business Analyst',
-  'Quality Assurance Engineer',
-  'QA Tester',
-  'System Administrator',
-  'Network Engineer',
-  'Security Engineer',
-  'Cloud Engineer',
-  'Database Administrator',
-  'Technical Writer',
+  'Product Manager',
+  'Product Owner',
+  'Project Manager',
+  'Project Coordinator',
   'Scrum Master',
+  'Engineering Manager',
+  'Technical Writer',
+  'Solutions Architect',
+  'ERP Consultant',
+  'Digital Marketing Executive',
+  'Marketing Executive',
   'Marketing Manager',
+  'Content Writer',
+  'SEO Specialist',
+  'Social Media Manager',
+  'Video Editor',
+  'Sales Executive',
   'Sales Manager',
+  'Business Development Executive',
+  'Customer Service Representative',
+  'Customer Support Specialist',
   'Customer Success Manager',
+  'Accountant',
+  'Accounts Executive',
+  'Accounts Assistant',
+  'Finance Executive',
+  'Financial Analyst',
+  'Auditor',
+  'HR Executive',
+  'HR Manager',
+  'Recruiter',
+  'Administrative Assistant',
+  'Executive Assistant',
+  'Office Assistant',
+  'Data Entry Operator',
+  'Receptionist',
+  'Operations Executive',
+  'Operations Manager',
+  'Supply Chain Executive',
+  'Procurement Executive',
+  'Civil Engineer',
+  'Mechanical Engineer',
+  'Electrical Engineer',
+  'Electronic Engineer',
+  'Quantity Surveyor',
+  'Architect',
+  'Interior Designer',
+  'Teacher',
+  'Lecturer',
+  'English Teacher',
+  'Nurse',
+  'Pharmacist',
+  'Legal Officer',
 ];
 
 // Fallback function for position suggestions (when API is unavailable)
@@ -150,7 +225,7 @@ function getFallbackPositionSuggestions(query: string): string[] {
   if (!query.trim()) return [];
 
   const lowerQuery = query.toLowerCase();
-  return commonPositions
+  return COMMON_POSITIONS
     .filter(position => position.toLowerCase().includes(lowerQuery))
     .slice(0, 10);
 }
@@ -191,7 +266,6 @@ export async function getPositionSuggestions(query: string): Promise<string[]> {
     }
 
     const data = await response.json();
-    console.log('API Response for suggestions:', data);
 
     // Extract position titles from the response
     // Handle different response formats

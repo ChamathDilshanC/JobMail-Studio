@@ -8,7 +8,8 @@ export class SourceError extends Error {
   constructor(
     public readonly code: SourceErrorCode,
     /** How long the source asked us to wait, for rate limits. */
-    public readonly retryAfterMs = 0
+    public readonly retryAfterMs = 0,
+    public readonly httpStatus?: number
   ) {
     super(code);
     this.name = 'SourceError';
@@ -40,9 +41,9 @@ export async function fetchText(
       cache: 'no-store',
     });
     if (response.status === 429 || response.status === 503) {
-      throw new SourceError('rate_limited', parseRetryAfter(response.headers.get('retry-after')));
+      throw new SourceError('rate_limited', parseRetryAfter(response.headers.get('retry-after')), response.status);
     }
-    if (!response.ok) throw new SourceError('http_error');
+    if (!response.ok) throw new SourceError('http_error', 0, response.status);
     if (Number(response.headers.get('content-length')) > MAX_BODY_BYTES) {
       throw new SourceError('bad_data');
     }

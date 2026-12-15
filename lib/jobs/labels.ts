@@ -88,7 +88,9 @@ export function runNotice(run: RunResponse, retryAt: string | null): RunNotice |
   const problems = run.sources
     .filter(source => source.errorCode)
     .map(
-      source => `${source.label} ${SOURCE_ERRORS[source.errorCode ?? ''] ?? 'was not finished in time'}`
+      source =>
+        `${source.label} ${SOURCE_ERRORS[source.errorCode ?? ''] ?? 'was not finished in time'}` +
+        (source.httpStatus ? ` (HTTP ${source.httpStatus})` : '')
     );
   if (run.status === 'partial') {
     return {

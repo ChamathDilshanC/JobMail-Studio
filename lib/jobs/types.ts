@@ -125,6 +125,8 @@ export interface SourceStats {
   ms: number;
   truncated?: boolean;
   errorCode?: string;
+  /** The status the source answered with, when it refused the request. */
+  httpStatus?: number;
 }
 
 export interface RunCounts {

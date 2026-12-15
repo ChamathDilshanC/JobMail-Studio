@@ -543,7 +543,7 @@ Defined in `.env.local.example`; copy to `.env.local` and fill in real values. B
 | `CRON_SECRET` | Shared secret both cron routes (scheduled emails and job matches) require as `Authorization: Bearer <CRON_SECRET>` | Generate your own random string; also set in the cron-job.org header and as a GitHub Actions repo secret of the same name |
 | `APP_BASE_URL` | Public base URL of this deployment (no trailing slash) — used by the cron job to build tracking-pixel links, since there's no `window.location` in that context | Your deployment's public URL |
 | `MONGODB_URI` | All storage (resumes, CV files, history, scheduled emails, job matches, auth tokens) | Azure Portal → Azure Cosmos DB for MongoDB → Connection Strings (or any Mongo-compatible URI) |
-| `NEXT_PUBLIC_SKILLS_API_KEY` | Skills autosuggest in Resume Builder | Job Portal Skills API |
+| `NEXT_PUBLIC_SKILLS_API_KEY` | Skills autosuggest in Resume Builder, job title suggestions in Job Matches | Job Portal Skills API |
 | `NEXT_PUBLIC_SKILLS_API_BASE_URL` | Skills API base URL | Job Portal Skills API |
 | `GEMINI_API_KEY` | AI resume parsing (Resume Builder's "Resume" upload tab) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `DEVRESUME_RESUME_ENDPOINT` | Server-side latest-resume PDF bridge | DevResume deployment |

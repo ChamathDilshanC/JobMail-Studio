@@ -23,6 +23,13 @@
 - A search starts up to five minutes after the chosen time. When a site is slow, it continues at the next calls.
 - If every site failed, the search is tried again after 10 and 30 minutes, then the next day.
 
+## A job source could not be searched
+
+The message names the source and, if it refused the request, the HTTP status. The server log has the same details.
+
+- **HTTP 403** usually means that the site blocks requests from the hosting provider. Do not work around the block. Ask the site to allow `JobMailStudio/1.0 (+https://www.jobemail.me)`, or switch the source off; see [DEPLOYMENT.md](./DEPLOYMENT.md#switch-a-source-on-or-off).
+- **HTTP 429, 503, or another 5xx** means that the site is busy or down. The next search tries again.
+
 ## Job matches are empty or fewer than expected
 
 - Zero to three new jobs a day is normal. Only full title matches at the same level count, so add related titles.
