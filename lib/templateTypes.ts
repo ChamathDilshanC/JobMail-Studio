@@ -90,6 +90,9 @@ export interface TemplateMetadata {
   /** When set, Customize lets the user pick up to this many featured
    *  projects for the template. */
   featuredProjectsLimit?: number;
+  /** When true, Customize shows a switch to turn the Portfolio / GitHub /
+   *  LinkedIn contact links on or off for this template. */
+  contactLinksToggle?: boolean;
 }
 
 export const TEMPLATE_METADATA: TemplateMetadata[] = [
@@ -428,6 +431,7 @@ export const TEMPLATE_METADATA: TemplateMetadata[] = [
     roleTarget: 'Software / Application Support Engineer',
     recommended: true,
     featuredProjectsLimit: 4,
+    contactLinksToggle: true,
   },
 ];
 
