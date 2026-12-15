@@ -48,6 +48,13 @@ describe('labels', () => {
     ).toBe('Global, remote jobs only (Germany, Singapore)');
   });
 
+  it('shows the status a source refused the request with', () => {
+    const refused = { ...source('ITPro.lk', 'http_error'), httpStatus: 403 };
+    expect(runNotice(run({ status: 'partial', sources: [refused] }), null)?.text).toBe(
+      'ITPro.lk returned an error (HTTP 403). Results from the other sources are below.'
+    );
+  });
+
   it('shows each location once and marks remote sources', () => {
     const posting = (id: 'itpro' | 'jobicy', location: string) => ({
       source: id,

@@ -219,7 +219,11 @@ export async function collectSource(
     else if (!(error instanceof SourceError)) throw error;
     stats.errorCode = error instanceof SourceError ? error.code : error.reason;
     const loaded = stats.requests + stats.cacheHits;
-    if (error instanceof SourceError) stats.requests++;
+    if (error instanceof SourceError) {
+      stats.requests++;
+      if (error.httpStatus) stats.httpStatus = error.httpStatus;
+      console.error(`Job source ${source.id} failed: ${error.code}`, error.httpStatus ?? '');
+    }
     stats.status = loaded > 0 ? 'ok' : 'failed';
   }
   stats.fetched = jobs.length;
