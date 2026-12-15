@@ -1,15 +1,16 @@
 import { ApplicationStatus, EmailHistory } from '@/app/models/EmailHistory';
 
 /**
- * Save sent email to history
+ * Save a sent email to history. Returns the new record's ID, or null when it
+ * was not saved.
  */
 export async function saveEmailToHistory(
   userId: string | undefined | null,
   emailData: Omit<EmailHistory, 'id' | 'userId' | 'sentDate'>
-): Promise<boolean> {
+): Promise<string | null> {
   if (!userId) {
     console.log('No user logged in, cannot save email history');
-    return false;
+    return null;
   }
 
   try {
@@ -32,10 +33,11 @@ export async function saveEmailToHistory(
     }
 
     console.log('Email saved to history successfully');
-    return true;
+    const { id } = (await response.json()) as { id?: string };
+    return id ?? null;
   } catch (error) {
     console.error('Error saving email to history:', error);
-    return false;
+    return null;
   }
 }
 

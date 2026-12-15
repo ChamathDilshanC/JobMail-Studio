@@ -106,6 +106,37 @@ export async function deleteStoredRefreshToken(userId: string) {
 }
 
 /**
+ * Ask Google to withdraw the access the user gave this app. Returns false,
+ * rather than throwing, when there is no stored token or Google could not be
+ * reached, so deleting the account can continue. Never logs the token.
+ */
+export async function revokeGoogleAccess(userId: string): Promise<boolean> {
+  try {
+    const collection = await getTokensCollection();
+    const doc = await collection.findOne({ userId });
+    if (!doc?.encryptedRefreshToken) return false;
+
+    const response = await fetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: decryptToken(doc.encryptedRefreshToken) }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.ok) return true;
+    // Google answers this when the access was already withdrawn.
+    const body = await response.json().catch(() => null);
+    if (body?.error === 'invalid_token') return true;
+    console.error('Google access could not be revoked: HTTP', response.status);
+  } catch (error) {
+    console.error(
+      'Google access could not be revoked:',
+      error instanceof Error ? error.name : 'unknown'
+    );
+  }
+  return false;
+}
+
+/**
  * Mint a fresh Gmail-send access token for a user with no browser
  * interaction, using their stored refresh token. Returns null (rather than
  * throwing) when there's nothing on file or the refresh call fails — e.g.

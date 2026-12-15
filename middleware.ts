@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 
 const APP_ROUTES = [
   '/send-email',
+  '/job-matches',
   '/your-information',
   '/email-templates',
   '/cover-letter',
@@ -25,6 +26,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/send-email',
+    '/job-matches',
     '/your-information',
     '/email-templates',
     '/cover-letter',

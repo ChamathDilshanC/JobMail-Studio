@@ -16,11 +16,18 @@ Do not include real OAuth tokens, database credentials, resume files, or other p
 - Google sign-in uses the OAuth authorization-code flow.
 - Google refresh tokens are encrypted with AES-256-GCM before being stored in MongoDB.
 - Refresh tokens are not returned to browser code.
-- Sign-in issues a signed, httpOnly, SameSite session cookie valid for 48 hours. Token refresh, email history, scheduled email, cover letter, and AI generation routes derive ownership from that session and reject mismatched client-supplied IDs.
-- The scheduled-email endpoint requires `Authorization: Bearer <CRON_SECRET>`.
+- Sign-in issues a signed, httpOnly, SameSite session cookie valid for 48 hours. Token refresh, email history, scheduled email, cover letter, job match, account, and AI generation routes derive ownership from that session and reject mismatched client-supplied IDs.
+- Both cron endpoints require `Authorization: Bearer <CRON_SECRET>` and refuse every request when the secret is not configured.
 - Job-posting URL fetching rejects loopback, private, link-local, and other unsafe destinations before making the request.
 - Tracking pixels return the same 1×1 response even when a tracking ID is unknown, avoiding ID enumeration.
-- Account deletion removes resume profiles, tagged CV files, and email history owned by the account.
+- Account deletion asks Google to revoke the app's access before the stored token is deleted. If that fails, deletion continues, the failure is logged without the token or user, and the user is told how to remove the access in their Google account.
+- Account deletion removes the account's documents from every collection with user data, including the stored Google token, and reports anything it could not delete.
+- Job match routes validate every body and query with `zod`, and every query includes the user ID from the session.
+- Job sources are contacted only at fixed addresses. Their text is converted to plain text, only `http` and `https` links are kept, and extracted email addresses must pass a strict pattern before they reach a Gmail header.
+- Job match logs contain error types and run codes, never job titles, email addresses, or tokens.
+- The data export is limited to the user in the session. It leaves out tokens, tracking IDs, and attached files, and is sent with `Cache-Control: no-store`.
+- Job sources never learn who is searching. Himalayas receives a job title and country; the others return one list for all users.
+- The daily digest is off by default and goes only to the signed-in user's own address.
 - Resume/profile/CV APIs derive ownership from the verified Google bearer token and reject mismatched client-supplied IDs.
 - DevResume generation requires the authenticated JobMail Studio user to have a one-to-one linked DevResume account; upstream calls use a server-only shared secret.
 - Tailored generation validates UUID request IDs, bounds role/company/job-description input, polls only the matching request, validates PDF content, and caps the returned artifact at 5 MB.

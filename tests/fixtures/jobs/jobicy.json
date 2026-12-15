@@ -1,0 +1,5 @@
+{"apiVersion":"2.4.1","jobCount":3,"hasMore":true,"nextCursor":"next-page","statusCode":200,"success":true,"jobs":[
+  {"id":501,"url":"https://jobicy.com/jobs/501-software-engineer","jobSlug":"501","jobTitle":"Software Engineer","companyName":"Delta","jobType":["Full-Time"],"jobGeo":"Anywhere","jobExcerpt":"Build &amp; ship. Apply: jobs@delta.com","pubDate":"2026-12-14T14:22:06+00:00","expiryDate":"2027-01-13T23:59:59+00:00","salaryMin":100000,"salaryMax":150000,"salaryCurrency":"USD","salaryPeriod":"yearly"},
+  {"id":502,"url":"https://jobicy.com/jobs/502-designer","jobSlug":"502","jobTitle":"UI/UX Designer","companyName":"Eta &amp; Co","jobType":["Contract"],"jobGeo":"Canada,  USA","jobExcerpt":"Design.","pubDate":"2026-12-14T13:00:00+00:00","expiryDate":"2027-01-13T23:59:59+00:00"},
+  {"id":503,"url":"https://jobicy.com/jobs/503-support","jobSlug":"503","jobTitle":"Support Agent","companyName":"Theta","jobType":["Part-Time"],"jobGeo":"APAC","jobExcerpt":"Support.","pubDate":"2026-12-14T12:00:00+00:00","expiryDate":"2027-01-13T23:59:59+00:00"}
+]}

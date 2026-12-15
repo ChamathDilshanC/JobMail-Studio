@@ -5,14 +5,9 @@ import { GoogleSignInButton } from '@/components/google-sign-in';
 import { OtpInput } from '@/components/ui/otp-input';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  deleteEmailFromHistory,
-  loadEmailHistory,
-  loadEmailHistoryStats,
-} from '@/lib/emailHistoryService';
+import { loadEmailHistoryStats } from '@/lib/emailHistoryService';
 import { fadeInUp, staggerContainer } from '@/lib/motion';
 import { getCachedData, setCachedData } from '@/lib/pageDataCache';
-import { loadResumeData } from '@/lib/resumeDataService';
 import { showToast } from '@/lib/toast';
 import { motion } from 'framer-motion';
 import {
@@ -494,7 +489,7 @@ export default function Profile({
                       Export Data
                     </h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Download all your data in JSON format
+                      Download your resume profiles, emails, cover letters and job matches as JSON. Attached files are not included.
                     </p>
                   </div>
                   <motion.button
@@ -502,16 +497,16 @@ export default function Profile({
                     whileTap={{ scale: 0.97 }}
                     onClick={async () => {
                       try {
-                        const resumeData = await loadResumeData(user?.uid);
-                        const emailHistory = await loadEmailHistory(user?.uid);
+                        const response = await fetch('/api/account/export');
+                        if (!response.ok) throw new Error('Data could not be loaded');
+                        const data = await response.json();
 
                         const exportData = {
                           user: {
                             name: user?.displayName,
                             email: user?.email,
                           },
-                          resumeData,
-                          emailHistory,
+                          ...data,
                           exportedAt: new Date().toISOString(),
                         };
 
@@ -628,29 +623,43 @@ export default function Profile({
                         type: 'danger',
                         onConfirm: async () => {
                           try {
-                            await fetch(`/api/resume?userId=${user?.uid}`, {
+                            const response = await fetch('/api/account', {
                               method: 'DELETE',
                             });
+                            if (!response.ok) {
+                              // Stay signed in, so the user can try again.
+                              const data = await response.json().catch(() => null);
+                              showToast(
+                                'error',
+                                'Account Not Deleted',
+                                data?.error || 'Please try again.'
+                              );
+                              return;
+                            }
 
-                            const history = await loadEmailHistory(user?.uid);
-                            await Promise.all(
-                              history.map(email =>
-                                deleteEmailFromHistory(user?.uid, email.id)
-                              )
-                            );
+                            const { googleAccessRevoked } = await response.json();
+                            await handleSignOut();
 
-                            localStorage.clear();
-                            sessionStorage.clear();
-
-                            showToast(
-                              'success',
-                              'Account Deleted',
-                              'Your account has been deleted. You will be signed out.'
-                            );
+                            // Leave time to read where to remove the access.
+                            const delay = googleAccessRevoked ? 1500 : 12_000;
+                            if (googleAccessRevoked) {
+                              showToast(
+                                'success',
+                                'Account Deleted',
+                                'Your account has been deleted. You will be signed out.'
+                              );
+                            } else {
+                              showToast(
+                                'warning',
+                                'Account Deleted',
+                                'We could not confirm that our access to your Google account was removed. You can remove JobMail Studio at myaccount.google.com/connections.',
+                                delay
+                              );
+                            }
 
                             setTimeout(() => {
                               window.location.href = '/';
-                            }, 1500);
+                            }, delay);
                           } catch (error) {
                             console.error('Error deleting account:', error);
                             showToast(

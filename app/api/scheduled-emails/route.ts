@@ -1,7 +1,12 @@
+import {
+  findOwnMatchId,
+  linkScheduledEmail,
+  unlinkScheduledEmail,
+} from '@/lib/jobs/applications';
 import clientPromise from '@/lib/mongodb';
 import { requireOwner } from '@/lib/session';
 import { randomUUID } from 'crypto';
-import { Collection, ObjectId } from 'mongodb';
+import { Collection, type Db, ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 
 let indexesEnsured = false;
@@ -18,12 +23,21 @@ async function ensureIndexes(collection: Collection) {
   }
 }
 
+const getDb = async () => (await clientPromise).db('job_email_generator');
+
 async function getCollection() {
-  const client = await clientPromise;
-  const db = client.db('job_email_generator');
-  const collection = db.collection('scheduled_emails');
+  const collection = (await getDb()).collection('scheduled_emails');
   await ensureIndexes(collection);
   return collection;
+}
+
+/** The email itself is already saved, so a problem here must not fail it. */
+async function updateJobMatch(update: (db: Db) => Promise<void>) {
+  try {
+    await update(await getDb());
+  } catch (error) {
+    console.error('Error updating the linked job match:', error);
+  }
 }
 
 function toResponse(doc: any) {
@@ -114,6 +128,9 @@ export async function POST(request: NextRequest) {
     // well-known spam-filter signal, and the cron route already skips
     // embedding one when trackingId is falsy.
     const trackingId = trackOpens ? randomUUID() : null;
+    const jobMatchId = body.jobMatchId
+      ? await findOwnMatchId(await getDb(), userId, body.jobMatchId)
+      : null;
 
     const result = await collection.insertOne({
       userId,
@@ -131,8 +148,14 @@ export async function POST(request: NextRequest) {
       emailAlignment: emailAlignment || 'justify',
       emailWidth: emailWidth || 'wide',
       trackingId,
+      ...(jobMatchId ? { jobMatchId } : {}),
       createdAt: new Date(),
     });
+    if (jobMatchId) {
+      await updateJobMatch(db =>
+        linkScheduledEmail(db, userId, jobMatchId, result.insertedId.toString())
+      );
+    }
 
     return NextResponse.json({
       success: true,
@@ -198,6 +221,9 @@ export async function PATCH(request: NextRequest) {
         { status: 404 }
       );
     }
+    if (update.status === 'cancelled') {
+      await updateJobMatch(db => unlinkScheduledEmail(db, userId, id));
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -236,6 +262,7 @@ export async function DELETE(request: NextRequest) {
         { status: 404 }
       );
     }
+    await updateJobMatch(db => unlinkScheduledEmail(db, userId, id));
 
     return NextResponse.json({ success: true });
   } catch (error) {

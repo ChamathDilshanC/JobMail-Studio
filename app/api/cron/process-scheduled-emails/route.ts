@@ -1,3 +1,4 @@
+import { isCronAuthorized } from '@/lib/cronAuth';
 import clientPromise from '@/lib/mongodb';
 import { processDueEmails } from '@/lib/scheduledEmailProcessor';
 import { NextRequest, NextResponse } from 'next/server';
@@ -5,17 +6,8 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-function isAuthorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    console.error('CRON_SECRET is not configured — refusing all cron requests');
-    return false;
-  }
-  return request.headers.get('authorization') === `Bearer ${secret}`;
-}
-
 async function handleCronRequest(request: NextRequest) {
-  if (!isAuthorized(request)) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

@@ -10,9 +10,14 @@ export type ToastType = 'success' | 'error' | 'info' | 'warning';
 export function showToast(
   type: ToastType,
   title: string,
-  description?: string
+  description?: string,
+  duration?: number
 ) {
-  const options = description ? { description } : undefined;
+  const options = {
+    ...(description && { description }),
+    // The description has its own timer, separate from the toast's.
+    ...(duration && { duration, timing: { displayDuration: duration } }),
+  };
 
   switch (type) {
     case 'success':

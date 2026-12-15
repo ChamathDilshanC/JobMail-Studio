@@ -11,8 +11,8 @@
 ## Setup
 
 ```bash
-git clone https://github.com/ChamathDilshanC/Job_Email_Generator---Sender-Gmail-Outlook.git
-cd Job_Email_Generator---Sender-Gmail-Outlook
+git clone https://github.com/ChamathDilshanC/JobMail-Studio.git
+cd JobMail-Studio
 npm ci
 ```
 
@@ -43,6 +43,7 @@ Open [http://localhost:3000](http://localhost:3000). The client application uses
 | `npm run dev` | Start the Next.js development server. |
 | `npm run build` | Compile, lint, type-check, and generate a production build. |
 | `npm start` | Serve the last successful production build. |
+| `npm test` | Run the Vitest suites once. |
 | `npm run lint` | Run Next.js ESLint checks independently. |
 | `npx tsc --noEmit` | Run the TypeScript compiler without emitting files. |
 
@@ -53,6 +54,20 @@ Open [http://localhost:3000](http://localhost:3000). The client application uses
 - Keep template skill overrides in `templateSkillsService.ts`; do not write template customizations into the main resume profile.
 - Generated email HTML must remain safe to render in the preview and compatible with Gmail/Outlook clients.
 - Add or update documentation when a route, environment variable, data collection, or deployment behavior changes.
+- Add every new collection with user data to `lib/account.ts`, so account deletion covers it.
+
+### Working on job matches
+
+- The daily search runs only when the cron route is called. Locally, use **Run now**, or call the route with the `CRON_SECRET` from `.env.local`:
+
+  ```bash
+  curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/job-matches
+  ```
+
+- A local search contacts the real job sites. Results are cached in your database for the day, so repeated searches are cheap. Do not clear `job_cache` in a loop.
+- Automated tests must never call a live site. Use the fixtures in `tests/fixtures/jobs/`.
+- Before adding a source, read its terms and `robots.txt` and record the result in [docs/JOB_MATCHING.md](./docs/JOB_MATCHING.md#4-job-sources). Without an API, a feed, or clear permission, add a link-out button in `lib/jobs/linkOuts.ts` instead.
+- When a matching rule changes, increase `MATCHER_VERSION` in `lib/jobs/matchTitle.ts` and add the title pair to its test table.
 
 ## Local data and cleanup
 

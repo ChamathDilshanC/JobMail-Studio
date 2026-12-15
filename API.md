@@ -1,13 +1,14 @@
 # API Reference
 
 All paths are relative to the deployed application URL. Email history,
-scheduled-email, cover-letter, AI-generation, and token routes authenticate with
+scheduled-email, cover-letter, job-match, account, AI-generation, and token routes
+authenticate with
 the httpOnly `jobmail_session` cookie issued at sign-in. Resume, CV, and
 integration routes authenticate with the
 `Authorization: Bearer <Google access token>` header. Both derive ownership from
 the verified identity: a missing or invalid identity returns `401`, and a
-`userId` body/query value that does not match it returns `403`. The cron route
-uses a separate bearer secret.
+`userId` body/query value that does not match it returns `403`. The cron routes
+use a separate bearer secret.
 
 ## Authentication
 
@@ -45,10 +46,50 @@ uses a separate bearer secret.
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api/scheduled-emails` | GET | List a user's scheduled messages or load one with `id`. |
-| `/api/scheduled-emails` | POST | Create a pending message. Required fields: `to`, `subject`, `bodyHtml`, and `scheduledFor`; optional attachments and tracking metadata are supported. |
+| `/api/scheduled-emails` | POST | Create a pending message. Required fields: `to`, `subject`, `bodyHtml`, and `scheduledFor`; optional attachments, tracking metadata, and `jobMatchId` are supported. |
 | `/api/scheduled-emails` | PATCH | Update a pending message by `id`, including scheduled time or cancellation state. |
 | `/api/scheduled-emails` | DELETE | Delete a scheduled message by `id`. |
 | `/api/cron/process-scheduled-emails` | GET | Process due messages. Requires `Authorization: Bearer <CRON_SECRET>`. |
+
+## Daily job matches
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/api/job-preferences` | GET | Return `{ preferences, saved }`. `saved` is `false` while the defaults are shown. |
+| `/api/job-preferences` | PUT | Save all settings: `titles` (up to 10), `region` (`LK` or `GLOBAL`), `globalScope`, `countries` (up to 5 ISO-2 codes), `filters`, `resultLimit` (10, 15, or 20), `enabled`, `runAtLocal` (`HH:mm`), `timeZone` (IANA), and `digestEnabled`. Returns the preferences with `nextRunAt`. |
+| `/api/job-sources?region=LK` | GET | Return `{ integrated, linkOuts }`: the sites searched and the sites offered as links for a region. Sites that are switched off are left out. |
+| `/api/job-matches` | GET | Return `{ matches, counts, nextCursor }`. Optional filters: `status`, `region`, `runId`, `cursor`, and `limit` (up to 50). Dismissed jobs appear only with `status=dismissed`. Closed jobs are hidden unless the user applied or has an email scheduled. |
+| `/api/job-matches/[id]` | PATCH | Change the status. Body: `{ status, appliedVia?, emailHistoryId? }`. The history record must belong to the same user. |
+| `/api/job-matches/run` | POST | Search now and return `{ run }`. Returns `400` without saved titles, `409` while a search is running, and `429` with `Retry-After` within an hour of the last one. |
+| `/api/job-matches/runs` | GET | Return recent runs with statistics per source. Optional `limit` (up to 30). |
+| `/api/cron/job-matches` | GET, POST | Run due daily searches and return `{ claimed, succeeded, failed, deferred }`. Requires `Authorization: Bearer <CRON_SECRET>`. |
+
+Example request:
+
+```http
+PUT /api/job-preferences
+Content-Type: application/json
+
+{
+  "titles": ["Software Engineer Intern", "Frontend Developer"],
+  "region": "GLOBAL",
+  "globalScope": "countries",
+  "countries": ["DE", "SG"],
+  "filters": { "location": "", "remoteOnly": false, "jobTypes": ["internship", "full-time"] },
+  "resultLimit": 15,
+  "enabled": true,
+  "runAtLocal": "08:00",
+  "timeZone": "Asia/Colombo",
+  "digestEnabled": false
+}
+```
+
+## Account
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/api/account/export` | GET | Stream the data export on the Profile page: `{ resumeProfiles, emailHistory, scheduledEmails, coverLetters, jobPreferences, jobMatches, jobMatchRuns }`. Each value is a list with every record of the signed-in user. Attached files and internal fields are left out. |
+| `/api/account` | DELETE | Revoke the app's Google access, delete everything stored for the signed-in user, and end the session. Returns `{ success, deleted, googleAccessRevoked }`. Deletion continues when revoking fails; `googleAccessRevoked` is then `false`, and the page says where to remove the access. If any data is left, returns `500` with `{ success: false, remaining, error }` and keeps the session, so the user can try again. |
 
 ## Email history and cover letters
 
@@ -78,7 +119,7 @@ uses a separate bearer secret.
 
 ## Error conventions
 
-Errors are JSON objects with an `error` string and an HTTP status. Common statuses are `400` for invalid input, `401` for missing identity/credentials, `404` for missing records, `409` for integration conflicts, `502` for upstream integration failures, and `500` for unexpected server errors.
+Errors are JSON objects with an `error` string and an HTTP status. Common statuses are `400` for invalid input, `401` for missing identity/credentials, `404` for missing records, `409` for conflicts, `429` for rate limits, `502` for upstream integration failures, and `500` for unexpected server errors.
 
 ## Limits and notes
 

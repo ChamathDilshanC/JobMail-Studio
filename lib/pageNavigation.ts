@@ -2,6 +2,7 @@ import type { PageType } from '@/components/sidebar-01/types';
 
 export const PAGE_ROUTES: Record<PageType, string> = {
   'send-email': '/send-email',
+  'job-matches': '/job-matches',
   resume: '/your-information',
   templates: '/email-templates',
   'cover-letter': '/cover-letter',

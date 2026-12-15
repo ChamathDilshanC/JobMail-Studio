@@ -3,6 +3,7 @@ import type { Collection, Db, WithId } from 'mongodb';
 import { applyEmailLayout } from './emailLayout';
 import { buildEmailPreview } from './emailPreview';
 import { getValidAccessTokenForUser } from './googleAuth';
+import { markScheduledEmailSent, unlinkScheduledEmail } from './jobs/applications';
 import {
   sendGmailMessage,
   withTrackingPixel,
@@ -37,6 +38,8 @@ export interface ScheduledEmailDoc {
   emailAlignment?: string;
   emailWidth?: string;
   trackingId?: string | null;
+  /** The job match this application is for, if it came from one. */
+  jobMatchId?: string;
   claimId?: string;
   claimedAt?: Date;
   /** Set immediately before the Gmail request. */
@@ -51,12 +54,25 @@ export interface ProcessResult {
   failed: number;
 }
 
+/** A failed email leaves its job match open, so the user can apply again. */
+async function releaseJobMatch(
+  db: Db,
+  email: Pick<WithId<ScheduledEmailDoc>, '_id' | 'userId'>
+) {
+  try {
+    await unlinkScheduledEmail(db, email.userId, email._id.toString());
+  } catch (error) {
+    console.error(`Error releasing job match for scheduled email ${email._id}:`, error);
+  }
+}
+
 /**
  * Settle claims left behind by an invocation that was cut off. Work that
  * never reached Gmail is safe to retry. If the request may have been
  * delivered, it is reported to the user rather than sent a second time.
  */
 async function settleStaleClaims(
+  db: Db,
   scheduled: Collection<ScheduledEmailDoc>,
   now: Date
 ) {
@@ -68,10 +84,14 @@ async function settleStaleClaims(
     { ...stale, sendStartedAt: { $exists: false } },
     { $set: { status: 'pending' }, $unset: { claimId: '', claimedAt: '' } }
   );
-  await scheduled.updateMany(
-    { ...stale, sendStartedAt: { $exists: true } },
-    { $set: { status: 'failed', error: DELIVERY_UNCONFIRMED } }
-  );
+  const unconfirmed = { ...stale, sendStartedAt: { $exists: true } };
+  const linked = await scheduled
+    .find({ ...unconfirmed, jobMatchId: { $exists: true } }, { projection: { userId: 1 } })
+    .toArray();
+  await scheduled.updateMany(unconfirmed, {
+    $set: { status: 'failed', error: DELIVERY_UNCONFIRMED },
+  });
+  await Promise.all(linked.map(email => releaseJobMatch(db, email)));
 }
 
 /** Atomically take one due email, so overlapping calls never share one. */
@@ -101,8 +121,8 @@ function renderBody(email: ScheduledEmailDoc, baseUrl: string): string {
     : body;
 }
 
-async function saveHistory(db: Db, email: ScheduledEmailDoc) {
-  await db.collection('email_history').insertOne({
+async function saveHistory(db: Db, email: ScheduledEmailDoc): Promise<string> {
+  const saved = await db.collection('email_history').insertOne({
     userId: email.userId,
     companyName: email.companyName || '',
     position: email.position || '',
@@ -121,6 +141,7 @@ async function saveHistory(db: Db, email: ScheduledEmailDoc) {
     trackingId: email.trackingId,
     createdAt: new Date(),
   });
+  return saved.insertedId.toString();
 }
 
 export async function processDueEmails(
@@ -131,7 +152,7 @@ export async function processDueEmails(
   const startedAt = Date.now();
   const result: ProcessResult = { checked: 0, sent: 0, failed: 0 };
 
-  await settleStaleClaims(scheduled, new Date());
+  await settleStaleClaims(db, scheduled, new Date());
 
   while (
     result.checked < BATCH_LIMIT &&
@@ -146,6 +167,7 @@ export async function processDueEmails(
       await scheduled.updateOne(ownClaim, {
         $set: { status: 'failed', error, sentAt: new Date() },
       });
+      if (email.jobMatchId) await releaseJobMatch(db, email);
       result.failed++;
     };
 
@@ -186,10 +208,18 @@ export async function processDueEmails(
       $unset: { error: '' },
     });
     result.sent++;
+    let historyId: string | null = null;
     try {
-      await saveHistory(db, email);
+      historyId = await saveHistory(db, email);
     } catch (error) {
       console.error(`Error saving history for scheduled email ${email._id}:`, error);
+    }
+    if (email.jobMatchId) {
+      try {
+        await markScheduledEmailSent(db, email.userId, email.jobMatchId, historyId);
+      } catch (error) {
+        console.error(`Error updating job match for scheduled email ${email._id}:`, error);
+      }
     }
   }
 

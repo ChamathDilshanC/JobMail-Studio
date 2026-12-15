@@ -1,0 +1,26 @@
+name: Run Daily Job Matches
+
+# cron-job.org is the main trigger for /api/cron/job-matches (see
+# DEPLOYMENT.md). This workflow is a backup: GitHub often delays or skips
+# scheduled runs for hours. Overlapping triggers are safe because each user is
+# claimed atomically. The minutes avoid the top of the hour, when one job
+# source asks not to be called.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call job match cron endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body -sS --max-time 60 \
+            "https://www.jobemail.me/api/cron/job-matches" \
+            -H "Authorization: Bearer $CRON_SECRET"
