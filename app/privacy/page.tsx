@@ -75,6 +75,17 @@ export default function PrivacyPolicy() {
                   you explicitly grant through the OAuth consent screen.
                 </p>
               </div>
+
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  Job Search Data
+                </h3>
+                <p className="text-gray-700 leading-relaxed">
+                  If you use Job Matches, we store the job titles, countries,
+                  filters, and search time you save, and the matching jobs we
+                  find for you.
+                </p>
+              </div>
             </div>
           </section>
 
@@ -175,7 +186,22 @@ export default function PrivacyPolicy() {
                 <strong>Microsoft Outlook API:</strong> To send emails via
                 Outlook when you explicitly authorize this action
               </li>
+              <li>
+                <strong>Job sources (ITPro.lk, Himalayas, and Jobicy):</strong>{' '}
+                To find jobs for Job Matches
+              </li>
             </ul>
+            <p className="text-gray-700 mt-3 leading-relaxed">
+              When Job Matches runs, our server requests jobs from these job
+              sources. Himalayas receives the job titles you saved and the
+              countries you chose, so that it can search for them. ITPro.lk and
+              Jobicy do not receive your titles or countries: we request the
+              same general job list for all users, check whether listed jobs
+              are still open, and look for matches ourselves. We never send any job source your name, email address,
+              account ID, IP address, or resume. If you open a job link or a
+              link to another job site, you visit that site directly, and its
+              own privacy policy applies.
+            </p>
             <p className="text-gray-700 mt-3 leading-relaxed">
               These third-party services have their own privacy policies. We
               encourage you to review their privacy policies and terms of
@@ -228,6 +254,13 @@ export default function PrivacyPolicy() {
               with our legal obligations, resolve disputes, and enforce our
               policies. You can request deletion of your account and all
               associated data at any time by contacting us.
+            </p>
+            <p className="text-gray-700 mt-3 leading-relaxed">
+              Job matches are stored for up to 90 days after we last saw the job
+              listed, and are then deleted automatically. The record of each job
+              search is deleted after 30 days. Your saved job search settings
+              stay until you change them or delete your account. Deleting your
+              account removes all of this immediately.
             </p>
           </section>
 
