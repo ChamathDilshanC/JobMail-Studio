@@ -6,6 +6,7 @@ Run the same checks used by CI:
 
 ```bash
 npm ci
+npm test
 npm run build
 npx tsc --noEmit
 ```
@@ -18,7 +19,7 @@ For focused lint feedback:
 npm run lint
 ```
 
-The repository does not currently define a Jest, Vitest, or Playwright script. Feature validation therefore combines the production build/type check with the manual smoke checks below.
+`npm test` runs the Vitest suites in `tests/`. They cover session signing and route ownership checks and need no database or secrets. Browser flows are not automated, so also use the manual smoke checks below.
 
 ## Manual smoke checklist
 

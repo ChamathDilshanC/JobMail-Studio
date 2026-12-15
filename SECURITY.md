@@ -16,6 +16,7 @@ Do not include real OAuth tokens, database credentials, resume files, or other p
 - Google sign-in uses the OAuth authorization-code flow.
 - Google refresh tokens are encrypted with AES-256-GCM before being stored in MongoDB.
 - Refresh tokens are not returned to browser code.
+- Sign-in issues a signed, httpOnly, SameSite session cookie valid for 48 hours. Token refresh, email history, scheduled email, cover letter, and AI generation routes derive ownership from that session and reject mismatched client-supplied IDs.
 - The scheduled-email endpoint requires `Authorization: Bearer <CRON_SECRET>`.
 - Job-posting URL fetching rejects loopback, private, link-local, and other unsafe destinations before making the request.
 - Tracking pixels return the same 1×1 response even when a tracking ID is unknown, avoiding ID enumeration.

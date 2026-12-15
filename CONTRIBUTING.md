@@ -45,7 +45,7 @@ Please include:
 - migration or environment-variable notes, if applicable;
 - confirmation that no secrets, `.env` files, keys, or tokens are staged.
 
-CI runs `npm ci`, `npm run build`, and `npx tsc --noEmit`. Vercel creates a preview for pull requests and deploys `main` after merge.
+CI runs `npm ci`, `npm test`, `npm run build`, and `npx tsc --noEmit`. Vercel creates a preview for pull requests and deploys `main` after merge.
 
 ## Security and sensitive data
 
