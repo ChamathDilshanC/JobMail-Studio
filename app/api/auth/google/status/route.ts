@@ -1,4 +1,5 @@
 import { hasStoredRefreshToken } from '@/lib/googleAuth';
+import { requireOwner } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -9,13 +10,11 @@ import { NextRequest, NextResponse } from 'next/server';
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const userId = searchParams.get('userId');
-
-  if (!userId) {
-    return NextResponse.json({ error: 'User ID required' }, { status: 401 });
-  }
 
   try {
+    const { userId, response } = requireOwner(request, searchParams.get('userId'));
+    if (response) return response;
+
     const hasRefreshToken = await hasStoredRefreshToken(userId);
     return NextResponse.json({ hasRefreshToken });
   } catch (error) {

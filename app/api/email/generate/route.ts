@@ -1,12 +1,15 @@
 import { generatePersonalizedEmail } from '@/lib/personalizedEmailAi';
 import clientPromise from '@/lib/mongodb';
+import { requireOwner } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userId, profileId, companyName, position, jobDescription, tone, length } = body;
-    if (!userId || !profileId || !companyName?.trim() || !position?.trim() || !jobDescription?.trim()) {
+    const { userId, response } = requireOwner(request, body.userId);
+    if (response) return response;
+    const { profileId, companyName, position, jobDescription } = body;
+    if (!profileId || !companyName?.trim() || !position?.trim() || !jobDescription?.trim()) {
       return NextResponse.json({ error: 'Resume, company, position, and job description are required.' }, { status: 400 });
     }
     if (jobDescription.length > 30000) return NextResponse.json({ error: 'Job description is too long.' }, { status: 400 });

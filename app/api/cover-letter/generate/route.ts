@@ -1,5 +1,6 @@
 import clientPromise from '@/lib/mongodb';
 import { generateCoverLetter } from '@/lib/coverLetterAi';
+import { requireOwner } from '@/lib/session';
 import type { CoverLetterLength, CoverLetterTone } from '@/lib/coverLetter';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -10,8 +11,10 @@ const tones = new Set<CoverLetterTone>(['professional', 'confident', 'friendly',
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userId, profileId, companyName, position, jobDescription, length, tone } = body;
-    if (!userId || !profileId || !companyName?.trim() || !position?.trim()) {
+    const { userId, response } = requireOwner(request, body.userId);
+    if (response) return response;
+    const { profileId, companyName, position, jobDescription, length, tone } = body;
+    if (!profileId || !companyName?.trim() || !position?.trim()) {
       return NextResponse.json({ error: 'Resume profile, company, and position are required.' }, { status: 400 });
     }
     if ((jobDescription || '').length > MAX_JOB_DESCRIPTION || !lengths.has(length) || !tones.has(tone)) {

@@ -4,6 +4,8 @@ This file records notable project changes. Releases are also published through G
 
 ## Unreleased
 
+- Enforced session ownership on token refresh and on email, scheduling, cover-letter, and AI-generation routes. Existing users need to sign in once after this release.
+- Added a Vitest suite and a CI test step.
 - Added six role-targeted application templates:
   - Intern Software Engineer
   - Associate Software Engineer

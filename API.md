@@ -1,18 +1,23 @@
 # API Reference
 
-All paths are relative to the deployed application URL. Protected resume, CV,
-email, and integration routes authenticate the signed-in Google user with the
-`Authorization: Bearer <Google access token>` header and derive ownership from
-that identity. A legacy `userId` body/query value is accepted only when it
-matches the authenticated user. The cron route uses a separate bearer secret.
+All paths are relative to the deployed application URL. Email history,
+scheduled-email, cover-letter, AI-generation, and token routes authenticate with
+the httpOnly `jobmail_session` cookie issued at sign-in. Resume, CV, and
+integration routes authenticate with the
+`Authorization: Bearer <Google access token>` header. Both derive ownership from
+the verified identity: a missing or invalid identity returns `401`, and a
+`userId` body/query value that does not match it returns `403`. The cron route
+uses a separate bearer secret.
 
 ## Authentication
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/auth/google/exchange` | POST | Exchange a Google authorization code, store the encrypted refresh token, and return an access token. Body: `{ code }`. |
-| `/api/auth/google/status?userId=...` | GET | Check whether a user has a stored refresh token. |
-| `/api/auth/google/refresh` | POST | Mint a valid access token from stored credentials. Body: `{ userId }`. |
+| `/api/auth/google/exchange` | POST | Exchange a Google authorization code, store the encrypted refresh token, set the session cookie, and return an access token. Body: `{ code }`. |
+| `/api/auth/session` | GET | Return `{ userId }` for a valid session, otherwise `401`. |
+| `/api/auth/session` | DELETE | End the session by clearing the cookie. |
+| `/api/auth/google/status` | GET | Check whether the signed-in user has a stored refresh token. |
+| `/api/auth/google/refresh` | POST | Mint an access token for the signed-in user. Requires the session cookie; no body. Returns `502` if Google cannot refresh the credentials. |
 
 ## Resume and CV
 
@@ -30,7 +35,7 @@ matches the authenticated user. The cron route uses a separate bearer secret.
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/email/generate` | POST | Generate an AI email from a stored resume profile. Body: `userId`, `profileId`, `companyName`, `position`, `jobDescription`, optional `tone`, and `length`. |
+| `/api/email/generate` | POST | Generate an AI email from a stored resume profile. Body: `profileId`, `companyName`, `position`, `jobDescription`, optional `tone`, and `length`. |
 | `/api/send-email` | POST | Send through Gmail. Body includes `to`, `subject`, `body`, optional HTML/attachments, and a valid `accessToken`. |
 | `/api/job-url/parse` | POST | Safely fetch and parse a job page. Body: `{ url }`. Returns extracted company, position, description, and source details when available. |
 | `/api/track/[trackingId]` | GET | Record an email open and return a 1×1 tracking response. The response is intentionally non-enumerating. |
@@ -39,10 +44,10 @@ matches the authenticated user. The cron route uses a separate bearer secret.
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/scheduled-emails` | GET | List a user's scheduled messages or load one with `id`; requires `userId`. |
-| `/api/scheduled-emails` | POST | Create a pending message. Required fields: `userId`, `to`, `subject`, `bodyHtml`, and `scheduledFor`; optional attachments and tracking metadata are supported. |
-| `/api/scheduled-emails` | PATCH | Update a pending message by `id` + `userId`, including scheduled time or cancellation state. |
-| `/api/scheduled-emails` | DELETE | Delete a scheduled message by `id` + `userId`. |
+| `/api/scheduled-emails` | GET | List a user's scheduled messages or load one with `id`. |
+| `/api/scheduled-emails` | POST | Create a pending message. Required fields: `to`, `subject`, `bodyHtml`, and `scheduledFor`; optional attachments and tracking metadata are supported. |
+| `/api/scheduled-emails` | PATCH | Update a pending message by `id`, including scheduled time or cancellation state. |
+| `/api/scheduled-emails` | DELETE | Delete a scheduled message by `id`. |
 | `/api/cron/process-scheduled-emails` | GET | Process due messages. Requires `Authorization: Bearer <CRON_SECRET>`. |
 
 ## Email history and cover letters
@@ -50,12 +55,12 @@ matches the authenticated user. The cron route uses a separate bearer secret.
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api/email-history` | GET | List history, return stats with `stats=true`, or load full HTML with `bodyFor=<emailId>`. Supports `limit` and `offset`. |
-| `/api/email-history` | POST | Save a sent/pending/failed email history entry. Body contains `userId` and the email metadata. |
-| `/api/email-history` | PATCH | Update `applicationStatus` for an `emailId`; the current handler accepts `emailId` and the status payload. |
-| `/api/email-history` | DELETE | Delete one history entry with `userId` + `emailId`, or multiple entries with a JSON body containing `userId` and `emailIds`. The response includes `deletedCount`. |
-| `/api/cover-letter` | GET | List saved cover letters for `userId`, optionally filtered by `profileId` or `query`. |
-| `/api/cover-letter` | POST | Save a cover letter. Requires `userId`, `profileId`, `companyName`, `position`, and `content`. |
-| `/api/cover-letter` | DELETE | Delete a saved cover letter by `userId` + `id`. |
+| `/api/email-history` | POST | Save a sent/pending/failed email history entry. Body contains the email metadata. |
+| `/api/email-history` | PATCH | Update `applicationStatus` for an `emailId` owned by the signed-in user. |
+| `/api/email-history` | DELETE | Delete one history entry with `emailId`, or multiple entries with a JSON body containing `emailIds`. The response includes `deletedCount`. |
+| `/api/cover-letter` | GET | List saved cover letters, optionally filtered by `query`. |
+| `/api/cover-letter` | POST | Save a cover letter. Requires `profileId`, `companyName`, `position`, and `content`. |
+| `/api/cover-letter` | DELETE | Delete a saved cover letter by `id`. |
 | `/api/cover-letter/generate` | POST | Generate a cover letter from a stored profile and job details. |
 
 ## Integrations and lookups

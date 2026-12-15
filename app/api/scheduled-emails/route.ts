@@ -1,4 +1,5 @@
 import clientPromise from '@/lib/mongodb';
+import { requireOwner } from '@/lib/session';
 import { randomUUID } from 'crypto';
 import { Collection, ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,11 +33,9 @@ function toResponse(doc: any) {
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const { userId, response } = requireOwner(request, searchParams.get('userId'));
+    if (response) return response;
     const id = searchParams.get('id');
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 401 });
-    }
     const collection = await getCollection();
     if (id) {
       if (!ObjectId.isValid(id)) {
@@ -76,8 +75,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    const { userId, response } = requireOwner(request, body.userId);
+    if (response) return response;
     const {
-      userId,
       to,
       subject,
       bodyHtml,
@@ -93,9 +93,9 @@ export async function POST(request: NextRequest) {
       trackOpens,
     } = body;
 
-    if (!userId || !to || !subject || !bodyHtml || !scheduledFor) {
+    if (!to || !subject || !bodyHtml || !scheduledFor) {
       return NextResponse.json(
-        { error: 'userId, to, subject, bodyHtml, and scheduledFor are required' },
+        { error: 'to, subject, bodyHtml, and scheduledFor are required' },
         { status: 400 }
       );
     }
@@ -152,13 +152,11 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
+    const { userId, response } = requireOwner(request, searchParams.get('userId'));
+    if (response) return response;
     const id = searchParams.get('id');
-    const userId = searchParams.get('userId');
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
-    }
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 401 });
     }
     if (!ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'Invalid scheduled email ID' }, { status: 400 });
@@ -214,13 +212,11 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
+    const { userId, response } = requireOwner(request, searchParams.get('userId'));
+    if (response) return response;
     const id = searchParams.get('id');
-    const userId = searchParams.get('userId');
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
-    }
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 401 });
     }
     if (!ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'Invalid scheduled email ID' }, { status: 400 });
