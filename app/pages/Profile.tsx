@@ -642,13 +642,25 @@ export default function Profile({
                               return;
                             }
 
+                            const { googleAccessRevoked } = await response.json();
                             await handleSignOut();
 
-                            showToast(
-                              'success',
-                              'Account Deleted',
-                              'Your account has been deleted. You will be signed out.'
-                            );
+                            // Leave time to read where to remove the access.
+                            const delay = googleAccessRevoked ? 1500 : 12_000;
+                            if (googleAccessRevoked) {
+                              showToast(
+                                'success',
+                                'Account Deleted',
+                                'Your account has been deleted. You will be signed out.'
+                              );
+                            } else {
+                              showToast(
+                                'warning',
+                                'Account Deleted',
+                                'We could not confirm that our access to your Google account was removed. You can remove JobMail Studio at myaccount.google.com/connections.',
+                                delay
+                              );
+                            }
 
                             setTimeout(() => {
                               window.location.href = '/';
