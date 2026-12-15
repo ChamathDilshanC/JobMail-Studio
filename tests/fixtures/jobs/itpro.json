@@ -1,0 +1,6 @@
+[
+  {"id":"9001","title":"Software Engineering Internship","description":"<p>Join our team.</p><p>Send your CV to <b>careers@acme.lk</b></p><script>alert(1)</script>","type_id":"4","category_id":"39","location":"79","company":"Acme (Pvt) Ltd","website":"https://acme.lk","views_count":"10","created_on":"2026-12-14 18:40:53"},
+  {"id":"9002","title":"Quality Assurance Engineer","description":"<p>Apply online.</p>","type_id":"8","category_id":"39","location":"76","company":"Beta Labs","website":"javascript:alert(1)","views_count":"5","created_on":"2026-12-14 12:00:00"},
+  {"id":"9003","title":"DevOps Engineer","description":"<p>Build pipelines.</p>","type_id":"1","category_id":"1","location":null,"company":"Gamma","website":null,"views_count":"1","created_on":"2026-12-13 09:00:00"},
+  {"id":"broken","title":"","company":"Nobody"}
+]
