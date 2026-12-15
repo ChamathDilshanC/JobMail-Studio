@@ -1,4 +1,5 @@
 import clientPromise from '@/lib/mongodb';
+import { requireOwner } from '@/lib/session';
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -12,8 +13,8 @@ function serialize(doc: Record<string, unknown>) {
 export async function GET(request: NextRequest) {
   try {
     const params = new URL(request.url).searchParams;
-    const userId = params.get('userId');
-    if (!userId) return NextResponse.json({ error: 'User ID required.' }, { status: 401 });
+    const { userId, response } = requireOwner(request, params.get('userId'));
+    if (response) return response;
     const client = await clientPromise;
     const filter: Record<string, unknown> = { userId };
     const query = params.get('query')?.trim();
@@ -29,8 +30,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userId, profileId, companyName, position, jobDescription, content } = body;
-    if (!userId || !profileId || !companyName?.trim() || !position?.trim() || !content?.trim()) {
+    const { userId, response } = requireOwner(request, body.userId);
+    if (response) return response;
+    const { profileId, companyName, position, jobDescription, content } = body;
+    if (!profileId || !companyName?.trim() || !position?.trim() || !content?.trim()) {
       return NextResponse.json({ error: 'Resume profile, company, position, and content are required.' }, { status: 400 });
     }
     if ((jobDescription || '').length > MAX_TEXT || content.length > MAX_TEXT) return NextResponse.json({ error: 'Cover letter is too large.' }, { status: 400 });
@@ -65,9 +68,10 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const params = new URL(request.url).searchParams;
-    const userId = params.get('userId');
+    const { userId, response } = requireOwner(request, params.get('userId'));
+    if (response) return response;
     const id = params.get('id');
-    if (!userId || !id) return NextResponse.json({ error: 'User ID and cover letter ID required.' }, { status: 400 });
+    if (!id) return NextResponse.json({ error: 'Cover letter ID required.' }, { status: 400 });
     const client = await clientPromise;
     const result = await client.db('job_email_generator').collection<Record<string, unknown> & { _id: string }>(collectionName).deleteOne({ _id: id, userId });
     return result.deletedCount ? NextResponse.json({ success: true }) : NextResponse.json({ error: 'Cover letter not found.' }, { status: 404 });

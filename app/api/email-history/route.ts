@@ -1,5 +1,6 @@
 import { ApplicationStatus } from '@/app/models/EmailHistory';
 import clientPromise from '@/lib/mongodb';
+import { requireOwner } from '@/lib/session';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -23,15 +24,12 @@ async function ensureIndexes(collection: import('mongodb').Collection) {
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const { userId, response } = requireOwner(request, searchParams.get('userId'));
+    if (response) return response;
     const statsOnly = searchParams.get('stats') === 'true';
     const bodyForId = searchParams.get('bodyFor');
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
-
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 401 });
-    }
 
     const client = await clientPromise;
     const db = client.db('job_email_generator');
@@ -118,11 +116,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userId, ...emailData } = body;
-
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 401 });
-    }
+    const { userId: requestedUserId, ...emailData } = body;
+    const { userId, response } = requireOwner(request, requestedUserId);
+    if (response) return response;
 
     const client = await clientPromise;
     const db = client.db('job_email_generator');
@@ -160,6 +156,8 @@ const VALID_APPLICATION_STATUSES: ApplicationStatus[] = [
 export async function PATCH(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
+    const { userId, response } = requireOwner(request);
+    if (response) return response;
     const emailId = searchParams.get('emailId');
     const body = await request.json();
     const { applicationStatus, note } = body as {
@@ -167,8 +165,8 @@ export async function PATCH(request: NextRequest) {
       note?: string;
     };
 
-    if (!emailId) {
-      return NextResponse.json({ error: 'Email ID required' }, { status: 400 });
+    if (!emailId || !ObjectId.isValid(emailId)) {
+      return NextResponse.json({ error: 'A valid email ID is required' }, { status: 400 });
     }
 
     if (
@@ -192,7 +190,7 @@ export async function PATCH(request: NextRequest) {
     };
 
     const result = await collection.updateOne(
-      { _id: new ObjectId(emailId) },
+      { _id: new ObjectId(emailId), userId },
       {
         $set: { applicationStatus },
         $push: { statusHistory: historyEntry } as any,
@@ -226,8 +224,11 @@ export async function DELETE(request: NextRequest) {
       // Single-delete requests may send the identifiers in the query string.
     }
 
-    const userId =
-      typeof body.userId === 'string' ? body.userId : searchParams.get('userId');
+    const { userId, response } = requireOwner(
+      request,
+      body.userId ?? searchParams.get('userId')
+    );
+    if (response) return response;
     const requestedIds = Array.isArray(body.emailIds)
       ? body.emailIds
       : emailId
@@ -236,10 +237,6 @@ export async function DELETE(request: NextRequest) {
     const validEmailIds = requestedIds.filter(
       (id): id is string => typeof id === 'string' && ObjectId.isValid(id)
     );
-
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 401 });
-    }
 
     if (
       validEmailIds.length === 0 ||
