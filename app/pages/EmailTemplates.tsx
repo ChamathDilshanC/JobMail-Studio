@@ -10,14 +10,19 @@ import { fetchBestMatchingSkillsForPosition } from '@/lib/skillsApiClient';
 import {
   getProjectKey,
   getTemplateSkills,
+  loadTemplateOptions,
   loadTemplateProjects,
   loadTemplateSkills,
+  resetTemplateOptions,
   resetTemplateProjects,
   resetTemplateSkills,
+  saveTemplateOptions,
   saveTemplateProjects,
   saveTemplateSkills,
+  TemplateOptionsMap,
   TemplateProjectsMap,
   TemplateSkillsMap,
+  withTemplateOptions,
   withTemplateProjects,
   withTemplateSkills,
 } from '@/lib/templateSkillsService';
@@ -46,6 +51,7 @@ export default function EmailTemplates() {
   const [resumeData, setResumeData] = useState<ResumeData | null>(null);
   const [templateSkills, setTemplateSkills] = useState<TemplateSkillsMap>({});
   const [templateProjects, setTemplateProjects] = useState<TemplateProjectsMap>({});
+  const [templateOptions, setTemplateOptions] = useState<TemplateOptionsMap>({});
   const [isLoadingResume, setIsLoadingResume] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateType | null>(
@@ -63,6 +69,7 @@ export default function EmailTemplates() {
   const [customizationDraft, setCustomizationDraft] = useState<{
     skills: string[];
     projectKeys: string[];
+    showContactLinks: boolean;
   } | null>(null);
   const [newCustomizationSkill, setNewCustomizationSkill] = useState('');
   const [isSavingCustomization, setIsSavingCustomization] = useState(false);
@@ -83,6 +90,7 @@ export default function EmailTemplates() {
         setResumeData(data);
         setTemplateSkills(loadTemplateSkills(user?.uid, data?.profileId));
         setTemplateProjects(loadTemplateProjects(user?.uid, data?.profileId));
+        setTemplateOptions(loadTemplateOptions(user?.uid, data?.profileId));
       } catch (error) {
         console.error('Error loading resume data:', error);
       } finally {
@@ -179,6 +187,7 @@ export default function EmailTemplates() {
       projectKeys: savedProjectKeys.length
         ? savedProjectKeys
         : availableProjectKeys.slice(0, projectLimit),
+      showContactLinks: templateOptions[templateId.toString()]?.showContactLinks !== false,
     });
     setNewCustomizationSkill('');
   };
@@ -264,13 +273,16 @@ export default function EmailTemplates() {
     setTemplateProjects(
       resetTemplateProjects(user.uid, resumeData.profileId, customizingTemplate.id)
     );
+    setTemplateOptions(
+      resetTemplateOptions(user.uid, resumeData.profileId, customizingTemplate.id)
+    );
     setCustomizingTemplate(null);
     setCustomizationDraft(null);
     setNewCustomizationSkill('');
     showToast(
       'success',
       'Template Reset',
-      'This template now uses the skills and projects from Your Information.'
+      'This template now uses the skills and projects from Your Information, with contact links shown.'
     );
   };
 
@@ -304,6 +316,13 @@ export default function EmailTemplates() {
             customizingTemplate.id,
             customizationDraft.projectKeys
           )
+        );
+      }
+      if (customizingTemplate.contactLinksToggle) {
+        setTemplateOptions(
+          saveTemplateOptions(user.uid, resumeData.profileId, customizingTemplate.id, {
+            showContactLinks: customizationDraft.showContactLinks,
+          })
         );
       }
       setSelectedTemplateId(customizingTemplate.id);
@@ -360,9 +379,13 @@ export default function EmailTemplates() {
 
     const generatedEmail = generateEmailFromTemplate(
       templateId,
-      withTemplateProjects(
-        withTemplateSkills(resumeData, templateSkills, templateId),
-        templateProjects,
+      withTemplateOptions(
+        withTemplateProjects(
+          withTemplateSkills(resumeData, templateSkills, templateId),
+          templateProjects,
+          templateId
+        ),
+        templateOptions,
         templateId
       ),
       sampleJobDetails
@@ -756,6 +779,44 @@ export default function EmailTemplates() {
                     </div>
                   </section>
                 )}
+
+              {customizingTemplate.contactLinksToggle && (
+                <section className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-gray-700">
+                  <div>
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                      Contact Links
+                    </h3>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Show your Portfolio, GitHub and LinkedIn links under your
+                      name in this template's email.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={customizationDraft.showContactLinks}
+                    aria-label="Show contact links"
+                    onClick={() =>
+                      setCustomizationDraft(previous =>
+                        previous
+                          ? { ...previous, showContactLinks: !previous.showContactLinks }
+                          : previous
+                      )
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                      customizationDraft.showContactLinks
+                        ? 'bg-[#3b3be3]'
+                        : 'bg-gray-300 dark:bg-gray-600'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        customizationDraft.showContactLinks ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </section>
+              )}
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-3 border-t border-gray-200 pt-5 sm:flex-row sm:justify-end dark:border-gray-800">
@@ -765,6 +826,10 @@ export default function EmailTemplates() {
               ) ||
                 Object.prototype.hasOwnProperty.call(
                   templateProjects,
+                  customizingTemplate.id.toString()
+                ) ||
+                Object.prototype.hasOwnProperty.call(
+                  templateOptions,
                   customizingTemplate.id.toString()
                 )) && (
                 <button

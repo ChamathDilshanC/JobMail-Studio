@@ -192,3 +192,103 @@ export function withTemplateProjects(
 
   return { ...resumeData, projects: chosen };
 }
+
+// ---------------------------------------------------------------------------
+// Other per-template options (e.g. the contact links switch on templates
+// with `contactLinksToggle`). Missing values mean the template's default.
+// ---------------------------------------------------------------------------
+
+export interface TemplateOptions {
+  /** false hides the Portfolio / GitHub / LinkedIn links. Default: shown. */
+  showContactLinks?: boolean;
+}
+
+export type TemplateOptionsMap = Record<string, TemplateOptions>;
+
+function optionsStorageKey(userId?: string | null, profileId?: string | null): string {
+  return `templateOptions:${userId || 'guest'}:${profileId || 'default'}`;
+}
+
+export function loadTemplateOptions(
+  userId?: string | null,
+  profileId?: string | null
+): TemplateOptionsMap {
+  if (typeof window === 'undefined') return {};
+
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(optionsStorageKey(userId, profileId)) || '{}'
+    );
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+    return Object.fromEntries(
+      Object.entries(parsed).flatMap(([templateId, value]) => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+        const options: TemplateOptions = {};
+        const show = (value as TemplateOptions).showContactLinks;
+        if (typeof show === 'boolean') options.showContactLinks = show;
+        return [[templateId, options]];
+      })
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function saveTemplateOptions(
+  userId: string,
+  profileId: string | undefined,
+  templateId: TemplateType,
+  options: TemplateOptions
+): TemplateOptionsMap {
+  const next = {
+    ...loadTemplateOptions(userId, profileId),
+    [templateId.toString()]: options,
+  };
+  window.localStorage.setItem(optionsStorageKey(userId, profileId), JSON.stringify(next));
+  return next;
+}
+
+export function resetTemplateOptions(
+  userId: string,
+  profileId: string | undefined,
+  templateId: TemplateType
+): TemplateOptionsMap {
+  const templateKey = templateId.toString();
+  const next = Object.fromEntries(
+    Object.entries(loadTemplateOptions(userId, profileId)).filter(
+      ([key]) => key !== templateKey
+    )
+  );
+
+  if (Object.keys(next).length > 0) {
+    window.localStorage.setItem(optionsStorageKey(userId, profileId), JSON.stringify(next));
+  } else {
+    window.localStorage.removeItem(optionsStorageKey(userId, profileId));
+  }
+
+  return next;
+}
+
+/** Applies the template's saved options to the data the generator sees.
+ *  With contact links turned off, the profile links are left out, so the
+ *  HTML and plain-text emails both drop them. */
+export function withTemplateOptions(
+  resumeData: ResumeData,
+  templateOptions: TemplateOptionsMap,
+  templateId: TemplateType
+): ResumeData {
+  const options = templateOptions[templateId.toString()];
+  if (options?.showContactLinks !== false) return resumeData;
+
+  return {
+    ...resumeData,
+    socialLinks: {
+      ...resumeData.socialLinks,
+      portfolio: '',
+      website: '',
+      github: '',
+      linkedin: '',
+    },
+  };
+}
